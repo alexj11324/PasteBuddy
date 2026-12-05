@@ -3,8 +3,8 @@ import PasteBuddyCore
 import SwiftUI
 
 private enum ClipboardSidePanelMetrics {
-    static let rowHeight: CGFloat = 82
-    static let thumbnailSize: CGFloat = 42
+    static let rowHeight: CGFloat = 68
+    static let thumbnailSize: CGFloat = 34
     static let previewMaxWidth: CGFloat = 640
     static let sourceAppSuggestionWidth: CGFloat = 220
 }
@@ -264,7 +264,7 @@ struct ClipboardSidePanelView: View {
 
             TextField("", text: $store.searchQuery, prompt: Text(localized("label.search_or_app")))
                 .textFieldStyle(.plain)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: 13, weight: .regular))
                 .focused($isSearchFocused)
                 .onTapGesture {
                     setSearchFocused(true)
@@ -325,9 +325,10 @@ struct ClipboardSidePanelView: View {
     private var activeFilterStrip: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 6) {
-                Label("label.active_clipboard_filters", systemImage: "line.3.horizontal.decrease.circle")
-                    .font(.caption2.weight(.semibold))
+                Image(systemName: "line.3.horizontal.decrease.circle")
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
+                    .accessibilityLabel(Text("label.active_clipboard_filters"))
 
                 ForEach(visibleActiveFilterSummaries) { descriptor in
                     Button {
@@ -347,7 +348,7 @@ struct ClipboardSidePanelView: View {
             .padding(.horizontal, 2)
         }
         .scrollIndicators(.never, axes: .horizontal)
-        .frame(height: 24)
+        .frame(height: 22)
     }
 
     private var quickFilterStrip: some View {
@@ -440,7 +441,7 @@ struct ClipboardSidePanelView: View {
     }
 
     private var itemList: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             if isLoadingSidePage, sideScope != .pasteStack, renderedItems.isEmpty {
                 ProgressView()
                     .controlSize(.large)
@@ -1125,7 +1126,7 @@ private struct ClipboardSidePanelListRow: View {
             formatter: formatter
         )
 
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             SourceApplicationIconBadge(item: item, size: ClipboardSidePanelMetrics.thumbnailSize)
                 .frame(width: ClipboardSidePanelMetrics.thumbnailSize, height: ClipboardSidePanelMetrics.thumbnailSize)
 
@@ -1138,7 +1139,7 @@ private struct ClipboardSidePanelListRow: View {
             Spacer(minLength: 8)
 
             Text(timestamp.visibleText)
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -1149,25 +1150,24 @@ private struct ClipboardSidePanelListRow: View {
             } label: {
                 Label("label.item_actions", systemImage: "ellipsis.circle")
                     .labelStyle(.iconOnly)
-                    .font(.system(size: 16, weight: .medium))
+                    .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(.secondary)
-                    .frame(width: 28, height: 28)
+                    .frame(width: 24, height: 24)
                     .contentShape(Circle())
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .accessibilityLabel(NSLocalizedString("label.item_actions", comment: ""))
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 10)
         .frame(height: ClipboardSidePanelMetrics.rowHeight)
         .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color(nsColor: .windowBackgroundColor).opacity(isSelected ? 0.82 : 0.44))
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(isSelected ? Color.accentColor.opacity(0.1) : Color.clear)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(isSelected ? Color.accentColor.opacity(0.48) : Color.primary.opacity(0.08), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(isSelected ? Color.accentColor.opacity(0.1) : Color.clear, lineWidth: 1)
         }
         .contextMenu {
             rowActionMenu
@@ -1244,7 +1244,7 @@ private struct ClipboardSidePanelContentPreview: View {
                     ClipboardSidePanelImagePreview(item: item, imageDataProvider: imageDataProvider)
                 }
                 Text(primaryText)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.primary)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1277,7 +1277,7 @@ private struct ClipboardSidePanelImagePreview: View {
     var body: some View {
         let previewSize = ClipboardImageCache.fittedDisplaySize(
             for: ClipboardImageCache.imageSize(for: item),
-            within: CGSize(width: 72, height: 54)
+            within: CGSize(width: 58, height: 44)
         )
 
         ClipboardImageThumbnailView(
