@@ -218,8 +218,17 @@ struct ClipboardSidePanelView: View {
         .padding(.leading, 12)
         .padding(.trailing, hasSearchText ? 8 : 12)
         .frame(height: 36)
-        .pasteBuddyNativeGlass()
-        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background {
+            Capsule()
+                .fill(Color(nsColor: .controlBackgroundColor).opacity(0.86))
+                .background(.regularMaterial, in: Capsule())
+        }
+        .overlay {
+            Capsule()
+                .strokeBorder(Color.primary.opacity(isSearchFocused ? 0.22 : 0.12), lineWidth: 1)
+        }
+        .clipShape(Capsule())
+        .contentShape(Capsule())
         .onTapGesture {
             setSearchFocused(true)
         }
@@ -242,15 +251,25 @@ struct ClipboardSidePanelView: View {
 
     private var quickFilterStrip: some View {
         let collectionOrder = store.collectionOrder.filter { $0 != .pasteStack }
+        let items = collectionOrder.compactMap {
+            collectionStripItem(for: $0, in: collectionOrder)
+        }
+        let itemWidth = items.reduce(CGFloat.zero) { width, item in
+            width + ClipboardCollectionStripStyle.sidePanel.itemWidth(for: item.title)
+        }
+        let stripWidth = itemWidth + CGFloat(max(items.count - 1, 0)) * 8
         return HStack(spacing: 8) {
-            ClipboardCollectionStrip(
-                items: collectionOrder.compactMap {
-                    collectionStripItem(for: $0, in: collectionOrder)
-                },
-                style: .sidePanel,
-                accessibilityLabel: localized("label.clipboard_collections"),
-                onReorder: reorderCollection
-            )
+            ScrollView(.horizontal) {
+                ClipboardCollectionStrip(
+                    items: items,
+                    style: .sidePanel,
+                    accessibilityLabel: localized("label.clipboard_collections"),
+                    onReorder: reorderCollection
+                )
+                .frame(width: stripWidth, height: ClipboardCollectionStripStyle.sidePanel.height)
+            }
+            .scrollIndicators(.never, axes: .horizontal)
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             Button {
                 createNamedPinboard()
@@ -958,55 +977,34 @@ private struct ClipboardSidePanelListRow: View {
                 .minimumScaleFactor(0.8)
                 .layoutPriority(1)
 
-            Image(systemName: "ellipsis.circle")
-                .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(.secondary)
+            Menu {
+                rowActionMenu
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Circle())
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .accessibilityLabel(NSLocalizedString("label.item_actions", comment: ""))
         }
         .padding(.horizontal, 12)
         .frame(height: ClipboardSidePanelMetrics.rowHeight)
         .background {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(Color(nsColor: .windowBackgroundColor).opacity(isSelected ? 0.82 : 0.44))
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(isSelected ? Color.accentColor.opacity(0.90) : Color.primary.opacity(0.08), lineWidth: isSelected ? 2 : 1)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(isSelected ? Color.accentColor.opacity(0.90) : Color.primary.opacity(0.08), lineWidth: isSelected ? 1.5 : 1)
         }
         .contextMenu {
-            Button("action.paste") {
-                onPaste(defaultPasteFormat)
-            }
-            Button("action.paste_as_plain_text") {
-                onPaste(.plainText)
-            }
-            Button("action.copy") {
-                onCopy(.original)
-            }
-            Button("action.copy_as_plain_text") {
-                onCopy(.plainText)
-            }
-            if let url = item.openableURL {
-                Button("action.open") {
-                    NSWorkspace.shared.open(url)
-                }
-            }
-            Divider()
-            Button("action.pin_to_screen") {
-                onScreenPin()
-            }
-            Menu("action.pin") {
-                ForEach(pinboards) { pinboard in
-                    Button(pinboard.name) {
-                        onPin(pinboard.id)
-                    }
-                }
-            }
-            Button("action.delete", role: .destructive) {
-                onDelete()
-            }
+            rowActionMenu
         }
-        .accessibilityElement(children: .ignore)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("clipboard-side-panel-row-\(item.id.uuidString)")
         .accessibilityLabel(
             "\(item.title), \(NSLocalizedString(item.presentationContentType.displayName, comment: "")), \(timestamp.accessibilityText)"
@@ -1015,6 +1013,40 @@ private struct ClipboardSidePanelListRow: View {
         .accessibilityHint(NSLocalizedString("message.press_space_to_preview_press_return_to", comment: ""))
     }
 
+    @ViewBuilder
+    private var rowActionMenu: some View {
+        Button("action.paste") {
+            onPaste(defaultPasteFormat)
+        }
+        Button("action.paste_as_plain_text") {
+            onPaste(.plainText)
+        }
+        Button("action.copy") {
+            onCopy(.original)
+        }
+        Button("action.copy_as_plain_text") {
+            onCopy(.plainText)
+        }
+        if let url = item.openableURL {
+            Button("action.open") {
+                NSWorkspace.shared.open(url)
+            }
+        }
+        Divider()
+        Button("action.pin_to_screen") {
+            onScreenPin()
+        }
+        Menu("action.pin") {
+            ForEach(pinboards) { pinboard in
+                Button(pinboard.name) {
+                    onPin(pinboard.id)
+                }
+            }
+        }
+        Button("action.delete", role: .destructive) {
+            onDelete()
+        }
+    }
 }
 
 private struct ClipboardSidePanelContentPreview: View {
