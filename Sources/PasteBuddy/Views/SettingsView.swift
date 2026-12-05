@@ -1502,8 +1502,20 @@ private struct ExcludedApplicationListRow: Identifiable, Hashable {
     }
 
     var displayName: String {
-        application?.displayName ?? name ?? bundleIdentifier ?? ""
+        if let resolved = application?.displayName ?? name {
+            return resolved
+        }
+        guard let bundleIdentifier else { return "" }
+        return Self.knownUninstalledDisplayNames[bundleIdentifier] ?? bundleIdentifier
     }
+
+    private static let knownUninstalledDisplayNames = [
+        "com.1password.1password": "1Password",
+        "com.agilebits.onepassword7": "1Password 7",
+        "com.apple.Passwords": "Passwords",
+        "com.apple.keychainaccess": "Keychain Access",
+        "com.bitwarden.desktop": "Bitwarden",
+    ]
 
     /// Only worth a second line when it says something the title does not; a
     /// bundle-identifier-only entry would otherwise print itself twice.
