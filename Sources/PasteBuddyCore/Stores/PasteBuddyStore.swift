@@ -1850,7 +1850,11 @@ public final class PasteBuddyStore {
                 .filter { !SmartPinboardCategory.isSmartPinboardName($0.name) }
                 .filter { $0.itemIDs.contains(id) }
                 .map(\.id)
-            return DeletedClipboardItem(item: item, pinboardIDs: pinboardIDs)
+            return DeletedClipboardItem(
+                item: item,
+                pinboardIDs: pinboardIDs,
+                pasteStackIndex: pasteStackItems.firstIndex(where: { $0.id == id })
+            )
         }
         guard !deletedItems.isEmpty else { return }
 
@@ -1902,6 +1906,10 @@ public final class PasteBuddyStore {
                     snapshot.pinboards[index].itemIDs.insert(deletedItem.item.id, at: 0)
                     snapshot.pinboards[index].updatedAt = Date()
                 }
+            }
+            if let pasteStackIndex = deletedItem.pasteStackIndex,
+               !pasteStackItems.contains(where: { $0.id == deletedItem.item.id }) {
+                pasteStackItems.insert(deletedItem.item, at: min(pasteStackIndex, pasteStackItems.count))
             }
         }
 
@@ -4149,10 +4157,12 @@ private struct PasteBuddyDedupeKey: Hashable {
 public struct DeletedClipboardItem: Equatable, Sendable {
     public var item: ClipboardItem
     public var pinboardIDs: [UUID]
+    public var pasteStackIndex: Int?
 
-    public init(item: ClipboardItem, pinboardIDs: [UUID]) {
+    public init(item: ClipboardItem, pinboardIDs: [UUID], pasteStackIndex: Int? = nil) {
         self.item = item
         self.pinboardIDs = pinboardIDs
+        self.pasteStackIndex = pasteStackIndex
     }
 }
 

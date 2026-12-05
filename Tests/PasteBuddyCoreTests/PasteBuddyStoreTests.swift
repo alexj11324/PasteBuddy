@@ -2480,6 +2480,31 @@ final class PasteBuddyStoreTests: XCTestCase {
         XCTAssertEqual(store.selectedItem?.id, item.id)
     }
 
+    func testUndoDeletionRestoresPasteStackMembershipAndOrder() throws {
+        let harness = try StoreHarness()
+        defer { harness.cleanup() }
+
+        let store = PasteBuddyStore(diskStore: harness.snapshotStore)
+        let items = ["First", "Second", "Third"].map { title in
+            store.addCapturedItem(ClipboardItem(
+                sourceAppName: "Notes",
+                deviceName: "Test Mac",
+                contentType: .text,
+                title: title,
+                payload: ClipboardPayload(text: title)
+            ))
+        }
+        XCTAssertTrue(store.addItemsToPasteStack(items.map(\.id)))
+
+        store.removeItem(items[1].id)
+
+        XCTAssertEqual(store.pasteStackItems.map(\.id), [items[0].id, items[2].id])
+
+        store.undoLastDeletion()
+
+        XCTAssertEqual(store.pasteStackItems.map(\.id), items.map(\.id))
+    }
+
     func testRemoveSelectedItemsIsUndoableAsAGroup() throws {
         let harness = try StoreHarness()
         defer { harness.cleanup() }
