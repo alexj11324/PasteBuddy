@@ -1189,7 +1189,8 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
     func testShelfLayoutPolicyContainsEveryRegionAndCardAcrossDisplays() {
         let shelfSource = try? sourceFileContents("Sources/PasteBuddy/Views/ClipboardShelfPanelView.swift")
         let controllerSource = try? sourceFileContents("Sources/PasteBuddy/App/ClipboardShelfPanelController.swift")
-        XCTAssertTrue(shelfSource?.contains(".onChange(of: visibleActiveFilterSummaries.count)") == true)
+        XCTAssertTrue(shelfSource?.contains(".onChange(of: activeToolbarStatusCount)") == true)
+        XCTAssertTrue(shelfSource?.contains("visibleActiveFilterSummaries.count + (store.isCapturePaused ? 1 : 0)") == true)
         XCTAssertTrue(shelfSource?.contains("onLayoutChange()") == true)
         XCTAssertTrue(controllerSource?.contains("self.positionVisiblePanel(panel)") == true)
 
@@ -3486,6 +3487,27 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(bridgeSource.contains("scrollView.hasVerticalScroller = false"))
         XCTAssertFalse(shelfSource.contains(".scrollIndicators(.hidden)"))
         XCTAssertFalse(sideSource.contains(".scrollIndicators(.hidden)"))
+    }
+
+    func testShelfAndSidePanelExposeDeletionUndoAndCaptureStatusFeedback() throws {
+        let shelfSource = try sourceFileContents("Sources/PasteBuddy/Views/ClipboardShelfPanelView.swift")
+        let sideSource = try sourceFileContents("Sources/PasteBuddy/Views/ClipboardSidePanelView.swift")
+        let bannerSource = try sourceFileContents("Sources/PasteBuddy/Views/ClipboardUndoDeleteBanner.swift")
+
+        for source in [shelfSource, sideSource] {
+            XCTAssertTrue(source.contains("ClipboardUndoDeleteBanner("))
+            XCTAssertTrue(source.contains("presentUndoDeleteBanner()"))
+            XCTAssertTrue(source.contains("Task.sleep(for: .seconds(10))"))
+            XCTAssertTrue(source.contains("store.isCapturePaused"))
+            XCTAssertTrue(source.contains("Label(\"label.capture_paused\", systemImage: \"pause.fill\")"))
+            XCTAssertTrue(source.contains("deleteItem(item)"))
+            XCTAssertTrue(source.contains("store.removeItems([item.id])"))
+            XCTAssertTrue(source.contains("private func undoLastDeletion()"))
+        }
+        XCTAssertTrue(bannerSource.contains("message.clipboard_item_deleted"))
+        XCTAssertTrue(bannerSource.contains("action.undo_delete"))
+        XCTAssertTrue(bannerSource.contains("action.dismiss"))
+        XCTAssertTrue(bannerSource.contains(".pasteBuddyNativeGlass()"))
     }
 
     func testShelfAndSidePanelUsePagedLocalSelectionLists() throws {

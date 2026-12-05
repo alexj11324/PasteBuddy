@@ -50,6 +50,8 @@ struct ClipboardSidePanelView: View {
     @State private var timestampReference = Date()
     @State private var isFiltersHovered = false
     @State private var isMoreActionsHovered = false
+    @State private var showsUndoDeleteBanner = false
+    @State private var undoBannerHideTask: Task<Void, Never>?
     var body: some View {
         VStack(spacing: 0) {
             toolbar
@@ -75,6 +77,7 @@ struct ClipboardSidePanelView: View {
             sidePageTask = nil
             paging.trimToInitialPage()
             dismissPreparedPreview()
+            dismissUndoDeleteBanner()
         }
         .onChange(of: queryState) {
             refreshSideItems()
@@ -121,7 +124,7 @@ struct ClipboardSidePanelView: View {
                   !isSearchFocused,
                   interaction.previewedID == nil,
                   store.canUndoDelete else { return }
-            store.undoLastDeletion()
+            undoLastDeletion()
             request.markHandled()
         }
         .onReceive(NotificationCenter.default.publisher(for: .pasteBuddyPanelQuickPaste)) { notification in
@@ -200,7 +203,7 @@ struct ClipboardSidePanelView: View {
                     .keyboardShortcut("t", modifiers: [.command])
 
                     Button {
-                        store.undoLastDeletion()
+                        undoLastDeletion()
                     } label: {
                         Label("action.undo_delete", systemImage: "arrow.uturn.backward")
                     }
@@ -241,7 +244,7 @@ struct ClipboardSidePanelView: View {
 
             quickFilterStrip
 
-            if !visibleActiveFilterSummaries.isEmpty {
+            if store.isCapturePaused || !visibleActiveFilterSummaries.isEmpty {
                 activeFilterStrip
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
@@ -325,10 +328,23 @@ struct ClipboardSidePanelView: View {
     private var activeFilterStrip: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 6) {
-                Image(systemName: "line.3.horizontal.decrease.circle")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel(Text("label.active_clipboard_filters"))
+                if store.isCapturePaused {
+                    Label("label.capture_paused", systemImage: "pause.fill")
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.orange)
+                        .lineLimit(1)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4)
+                        .background(Color.orange.opacity(0.14), in: Capsule())
+                        .accessibilityLabel(Text("label.capture_paused"))
+                }
+
+                if !visibleActiveFilterSummaries.isEmpty {
+                    Image(systemName: "line.3.horizontal.decrease.circle")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel(Text("label.active_clipboard_filters"))
+                }
 
                 ForEach(visibleActiveFilterSummaries) { descriptor in
                     Button {
@@ -505,7 +521,7 @@ struct ClipboardSidePanelView: View {
                                 }
                             },
                             onDelete: {
-                                store.removeItem(item.id)
+                                deleteItem(item)
                             },
                             pinboards: store.userPinboards
                         )
@@ -550,6 +566,16 @@ struct ClipboardSidePanelView: View {
 
         }
         .padding(.vertical, 10)
+        .overlay(alignment: .bottom) {
+            if showsUndoDeleteBanner {
+                ClipboardUndoDeleteBanner(
+                    onUndo: undoLastDeletion,
+                    onDismiss: dismissUndoDeleteBanner
+                )
+                .padding(.bottom, 6)
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+        }
     }
 
     private var queryState: ClipboardSidePanelQueryState {
@@ -988,12 +1014,40 @@ struct ClipboardSidePanelView: View {
         }
     }
 
+    private func deleteItem(_ item: ClipboardItem) {
+        dismissPreparedPreview()
+        store.removeItems([item.id])
+        presentUndoDeleteBanner()
+    }
+
     private func deleteSelectedItems() -> Bool {
         let items = selectedItemsInDisplayOrder
         guard !items.isEmpty else { return false }
         dismissPreparedPreview()
         store.removeItems(items.map(\.id))
+        presentUndoDeleteBanner()
         return true
+    }
+
+    private func undoLastDeletion() {
+        store.undoLastDeletion()
+        dismissUndoDeleteBanner()
+    }
+
+    private func presentUndoDeleteBanner() {
+        undoBannerHideTask?.cancel()
+        showsUndoDeleteBanner = true
+        undoBannerHideTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(10))
+            guard !Task.isCancelled else { return }
+            showsUndoDeleteBanner = false
+        }
+    }
+
+    private func dismissUndoDeleteBanner() {
+        undoBannerHideTask?.cancel()
+        undoBannerHideTask = nil
+        showsUndoDeleteBanner = false
     }
 
     private func reloadHistory() {

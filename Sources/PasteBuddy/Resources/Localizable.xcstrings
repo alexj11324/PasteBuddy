@@ -10607,6 +10607,22 @@
         }
       }
     },
+    "message.clipboard_item_deleted": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clipboard item deleted."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪贴板项目已删除。"
+          }
+        }
+      }
+    },
     "action.undo_delete_pastebuddy_item": {
       "localizations": {
         "en": {

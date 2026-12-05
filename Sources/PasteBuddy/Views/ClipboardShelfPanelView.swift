@@ -139,6 +139,8 @@ struct ClipboardShelfPanelView: View {
     @State private var timestampReference = Date()
     @State private var shelfScope: PasteScope = .history
     @State private var pinnedState: Bool?
+    @State private var showsUndoDeleteBanner = false
+    @State private var undoBannerHideTask: Task<Void, Never>?
 
     var body: some View {
         withPanelCommandHandlers(panelContent)
@@ -180,11 +182,12 @@ struct ClipboardShelfPanelView: View {
             paging.trimToInitialPage()
             isSearchRailPresented = false
             dismissPreparedPreview()
+            dismissUndoDeleteBanner()
         }
         .onChange(of: shelfQueryState) {
             refreshShelfItems()
         }
-        .onChange(of: visibleActiveFilterSummaries.count) {
+        .onChange(of: activeToolbarStatusCount) {
             Task { @MainActor in
                 await Task.yield()
                 onLayoutChange()
@@ -236,7 +239,7 @@ struct ClipboardShelfPanelView: View {
                       !isSearchFocused,
                       shelfInteraction.previewedID == nil,
                       store.canUndoDelete else { return }
-                store.undoLastDeletion()
+                undoLastDeletion()
                 request.markHandled()
             }
             .onReceive(NotificationCenter.default.publisher(for: .pasteBuddyPanelQuickPaste)) { notification in
@@ -321,7 +324,7 @@ struct ClipboardShelfPanelView: View {
                     .keyboardShortcut("t", modifiers: [.command])
 
                     Button {
-                        store.undoLastDeletion()
+                        undoLastDeletion()
                     } label: {
                         Label("action.undo_delete", systemImage: "arrow.uturn.backward")
                     }
@@ -478,7 +481,7 @@ struct ClipboardShelfPanelView: View {
     }
 
     private var activeToolbarStatusCount: Int {
-        visibleActiveFilterSummaries.count
+        visibleActiveFilterSummaries.count + (store.isCapturePaused ? 1 : 0)
     }
 
     private var collectionStrip: some View {
@@ -623,9 +626,21 @@ struct ClipboardShelfPanelView: View {
     private var activeFilterStrip: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                Label("label.active_clipboard_filters", systemImage: "line.3.horizontal.decrease.circle")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                if store.isCapturePaused {
+                    Label("label.capture_paused", systemImage: "pause.fill")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.orange)
+                        .lineLimit(1)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(Color.orange.opacity(0.14), in: Capsule())
+                }
+
+                if !visibleActiveFilterSummaries.isEmpty {
+                    Label("label.active_clipboard_filters", systemImage: "line.3.horizontal.decrease.circle")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
 
                 ForEach(visibleActiveFilterSummaries) { descriptor in
                     Button {
@@ -716,6 +731,16 @@ struct ClipboardShelfPanelView: View {
             loadNextShelfPage()
         }
         .frame(height: ClipboardShelfMetrics.shelfHeight)
+        .overlay(alignment: .bottom) {
+            if showsUndoDeleteBanner {
+                ClipboardUndoDeleteBanner(
+                    onUndo: undoLastDeletion,
+                    onDismiss: dismissUndoDeleteBanner
+                )
+                .padding(.bottom, 6)
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+        }
     }
 
     @ViewBuilder
@@ -775,7 +800,7 @@ struct ClipboardShelfPanelView: View {
                         }
                     },
                     onDelete: {
-                        store.removeItem(item.id)
+                        deleteItem(item)
                     }
                 )
                 .transaction { transaction in
@@ -783,7 +808,7 @@ struct ClipboardShelfPanelView: View {
                     transaction.disablesAnimations = true
                 }
             }
-        }
+    }
 
     private var emptyTitle: String {
         if shelfScope != .pasteStack, let error = store.historyQueryErrorMessage {
@@ -1063,12 +1088,40 @@ struct ClipboardShelfPanelView: View {
         }
     }
 
+    private func deleteItem(_ item: ClipboardItem) {
+        dismissPreparedPreview()
+        store.removeItems([item.id])
+        presentUndoDeleteBanner()
+    }
+
     private func deleteSelectedItems() -> Bool {
         let items = selectedItemsInDisplayOrder
         guard !items.isEmpty else { return false }
         dismissPreparedPreview()
         store.removeItems(items.map(\.id))
+        presentUndoDeleteBanner()
         return true
+    }
+
+    private func undoLastDeletion() {
+        store.undoLastDeletion()
+        dismissUndoDeleteBanner()
+    }
+
+    private func presentUndoDeleteBanner() {
+        undoBannerHideTask?.cancel()
+        showsUndoDeleteBanner = true
+        undoBannerHideTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(10))
+            guard !Task.isCancelled else { return }
+            showsUndoDeleteBanner = false
+        }
+    }
+
+    private func dismissUndoDeleteBanner() {
+        undoBannerHideTask?.cancel()
+        undoBannerHideTask = nil
+        showsUndoDeleteBanner = false
     }
 
     private func reloadHistory() {
