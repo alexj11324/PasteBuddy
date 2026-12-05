@@ -708,6 +708,7 @@ struct PasteBuddyApp: App {
         )
         guard isAccessibilityTrusted else {
             PasteBuddyDiagnostics.record(.directPaste, "accessibilityMissing")
+            presentAccessibilityPermissionAlert()
             return DirectPasteResult(
                 outcome: .failedAccessibilityPermissionRequired,
                 itemCount: 1,
@@ -743,6 +744,19 @@ struct PasteBuddyApp: App {
         )
         PasteBuddyDiagnostics.record(.directPaste, "writerFinished", detail: "outcome=\(result.outcome.rawValue)")
         return result
+    }
+
+
+    private static func presentAccessibilityPermissionAlert() {
+        let alert = NSAlert()
+        alert.messageText = NSLocalizedString("label.accessibility_permission_required", comment: "")
+        alert.informativeText = NSLocalizedString("message.accessibility_permission_required", comment: "")
+        alert.addButton(withTitle: NSLocalizedString("action.open_accessibility_settings", comment: ""))
+        alert.addButton(withTitle: NSLocalizedString("action.not_now", comment: ""))
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn,
+              let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") else { return }
+        NSWorkspace.shared.open(url)
     }
 
     private static func copyItemToClipboard(
@@ -824,6 +838,7 @@ struct PasteBuddyApp: App {
         )
         guard isAccessibilityTrusted else {
             PasteBuddyDiagnostics.record(.directPaste, "accessibilityMissing")
+            presentAccessibilityPermissionAlert()
             return DirectPasteResult(
                 outcome: .failedAccessibilityPermissionRequired,
                 itemCount: items.count,
