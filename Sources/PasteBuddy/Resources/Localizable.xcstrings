@@ -10,6 +10,9 @@
     "action.enable_ai_search": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Enable AI Search" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "启用 AI 搜索" } } } },
     "action.manage_ai_plan": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Manage AI Plan" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "管理 AI 套餐" } } } },
     "action.manage_app_store_subscription": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Manage App Store Subscription" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "管理 App Store 订阅" } } } },
+    "message.enable_mcp_to_connect_ai_tools": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Enable MCP before connecting an AI tool." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "请先启用 MCP，再连接 AI 工具。" } } } },
+    "message.menu_bar_item_hint": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Click to show the clipboard panel. Right-click for the PasteBuddy menu." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "点按显示剪贴板面板，右键点按打开 PasteBuddy 菜单。" } } } },
+    "message.subscription_restore_help": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "If you previously purchased PasteBuddy on this Apple Account, restore the purchase here." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "如果此前使用此 Apple 账户购买过 PasteBuddy，可在此处恢复购买。" } } } },
     "action.reindex_and_continue": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Reindex and Continue" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "重新索引并继续" } } } },
     "action.return_to_standard_search": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Return to Standard Search" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "返回普通搜索" } } } },
     "action.subscribe": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Subscribe" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "订阅" } } } },
@@ -14809,13 +14812,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "MCP & AI Tools"
+            "value": "AI Tools"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "MCP 与 AI 工具"
+            "value": "AI 工具"
           }
         }
       }
@@ -20930,13 +20933,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keyboard Shortcuts"
+            "value": "Shortcuts"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "键盘快捷键"
+            "value": "快捷键"
           }
         }
       }

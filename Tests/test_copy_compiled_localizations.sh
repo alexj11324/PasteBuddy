@@ -28,6 +28,14 @@ mkdir -p "$FIXTURE_ROOT/xcode27-output"
 test -f "$FIXTURE_ROOT/xcode27-output/en.lproj/Localizable.strings"
 test -f "$FIXTURE_ROOT/xcode27-output/zh-Hans.lproj/Localizable.strings"
 
+mkdir -p "$FIXTURE_ROOT/catalog-only" "$FIXTURE_ROOT/catalog-only-output"
+cp "$ROOT_DIR/Sources/PasteBuddy/Resources/Localizable.xcstrings" "$FIXTURE_ROOT/catalog-only/Localizable.xcstrings"
+"$ROOT_DIR/script/copy_compiled_localizations.sh" \
+  "$FIXTURE_ROOT/catalog-only" \
+  "$FIXTURE_ROOT/catalog-only-output"
+grep -q '<key>label.general</key>' "$FIXTURE_ROOT/catalog-only-output/en.lproj/Localizable.strings"
+grep -q '<key>label.general</key>' "$FIXTURE_ROOT/catalog-only-output/zh-Hans.lproj/Localizable.strings"
+
 mkdir -p "$FIXTURE_ROOT/missing/en.lproj" "$FIXTURE_ROOT/missing-output"
 printf '"label.general" = "General";\n' >"$FIXTURE_ROOT/missing/en.lproj/Localizable.strings"
 if "$ROOT_DIR/script/copy_compiled_localizations.sh" \

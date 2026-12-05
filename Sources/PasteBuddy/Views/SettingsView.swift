@@ -245,15 +245,15 @@ struct SettingsView: View {
                 onEditingChanged: retentionSliderEditingChanged
             )
             .labelsHidden()
+            .accessibilityLabel(Text("label.keep_history"))
+            .accessibilityValue(Text(retentionOption.localizedTitle))
 
-            if retentionSliderIsEditing {
-                Text(retentionOption.localizedTitle)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .frame(height: 22)
-                    .accessibilityHidden(true)
-            } else {
-                retentionAnchorLabels
-            }
+            Text(retentionOption.localizedTitle)
+                .font(.callout.weight(.medium))
+                .frame(maxWidth: .infinity, alignment: .center)
+                .accessibilityHidden(true)
+
+            retentionAnchorLabels
         }
         .frame(maxWidth: .infinity)
         .accessibilityLabel(Text("label.keep_history"))
@@ -475,9 +475,11 @@ struct SettingsView: View {
                     )
                     .foregroundStyle(mcpHTTPServer.status == .listening ? Color.primary : Color.secondary)
                 }
-                Text(PasteBuddyMCPHTTPServer.endpoint)
-                    .font(.body.monospaced())
-                    .textSelection(.enabled)
+                if store.snapshot.mcp.isServerEnabled {
+                    Text(PasteBuddyMCPHTTPServer.endpoint)
+                        .font(.body.monospaced())
+                        .textSelection(.enabled)
+                }
                 if case .failed(let message) = mcpHTTPServer.status {
                     Text(message)
                         .foregroundStyle(.red)
@@ -492,6 +494,11 @@ struct SettingsView: View {
                     }
                 } else {
                     Text("message.no_connected_ai_tools_yet")
+                        .foregroundStyle(.secondary)
+                }
+                if !store.snapshot.mcp.isServerEnabled {
+                    Text("message.enable_mcp_to_connect_ai_tools")
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Menu {
@@ -526,7 +533,7 @@ struct SettingsView: View {
                         .multilineTextAlignment(.trailing)
                 }
             } footer: {
-                Text("message.ai_plan_comparison")
+                Text("message.subscription_restore_help")
             }
 
             Section {
@@ -1102,12 +1109,13 @@ struct SettingsRetentionOption: Equatable {
     let position: Double
     private let components: DateComponents?
 
-    static let all: [Self] =
-        (1...6).map { option(days: $0, position: Double($0 - 1) / 6, day: $0) }
-        + (1...3).map { option(days: $0 * 7, position: 1 + Double($0 - 1) / 3, week: $0) }
-        + (1...11).map { option(days: $0 * 30, position: 2 + Double($0 - 1) / 11, month: $0) }
-        + (1...10).map { option(days: $0 * 365, position: 3 + Double($0 - 1) / 10, year: $0) }
-        + [Self(days: 0, position: 4, components: nil)]
+    static let all: [Self] = {
+        let days: [Self] = (1...6).map { option(days: $0, position: Double($0 - 1) / 6, day: $0) }
+        let weeks: [Self] = (1...3).map { option(days: $0 * 7, position: 1 + Double($0 - 1) / 3, week: $0) }
+        let months: [Self] = (1...11).map { option(days: $0 * 30, position: 2 + Double($0 - 1) / 11, month: $0) }
+        let years: [Self] = (1...10).map { option(days: $0 * 365, position: 3 + Double($0 - 1) / 10, year: $0) }
+        return days + weeks + months + years + [Self(days: 0, position: 4, components: nil)]
+    }()
 
     var localizedTitle: String {
         guard let components else {
@@ -1581,9 +1589,9 @@ private enum SettingsSidebarSection: String, CaseIterable, Identifiable, Hashabl
         case .shortcuts:
             "keyboard"
         case .integrations:
-            nil
+            "puzzlepiece.extension"
         case .subscription:
-            "shield"
+            "creditcard"
         }
     }
 }
@@ -1910,6 +1918,16 @@ private struct ShortcutCaptureButton: View {
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
+            .accessibilityLabel(
+                recorder.isRecording
+                    ? NSLocalizedString("state.recording_shortcut", comment: "")
+                    : displayName
+            )
+            .accessibilityHint(
+                recorder.isRecording
+                    ? NSLocalizedString("message.press_key_combination_to_record", comment: "")
+                    : NSLocalizedString("action.record_shortcut", comment: "")
+            )
             if let onClear {
                 Button(action: onClear) {
                     Image(systemName: "xmark")
@@ -1920,16 +1938,6 @@ private struct ShortcutCaptureButton: View {
             }
         }
         .onDisappear { recorder.stop() }
-        .accessibilityLabel(
-            recorder.isRecording
-                ? NSLocalizedString("state.recording_shortcut", comment: "")
-                : displayName
-        )
-        .accessibilityHint(
-            recorder.isRecording
-                ? NSLocalizedString("message.press_key_combination_to_record", comment: "")
-                : NSLocalizedString("action.record_shortcut", comment: "")
-        )
     }
 }
 

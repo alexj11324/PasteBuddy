@@ -201,6 +201,7 @@ struct ClipboardCollectionStrip: View {
 
     @ViewBuilder
     var body: some View {
+#if compiler(>=6.4)
         if #available(macOS 27.0, *), ClipboardCollectionNativeReorderingPolicy.isEnabled() {
             SwiftUIClipboardCollectionStrip(
                 items: items,
@@ -211,18 +212,27 @@ struct ClipboardCollectionStrip: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel(accessibilityLabel)
         } else {
-            AppKitClipboardCollectionStrip(
-                items: items,
-                style: style,
-                onReorder: onReorder
-            )
-            .frame(maxWidth: .infinity, minHeight: style.height, maxHeight: style.height)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(accessibilityLabel)
+            appKitStrip
         }
+#else
+        appKitStrip
+#endif
+    }
+
+    private var appKitStrip: some View {
+        AppKitClipboardCollectionStrip(
+            items: items,
+            style: style,
+            onReorder: onReorder
+        )
+        .frame(maxWidth: .infinity, minHeight: style.height, maxHeight: style.height)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(accessibilityLabel)
     }
 }
 
+// macOS 27 reordering symbols are not present in the Xcode 26 SDK.
+#if compiler(>=6.4)
 @available(macOS 27.0, *)
 private struct SwiftUIClipboardCollectionStrip: View {
     let items: [ClipboardCollectionStripItem]
@@ -332,6 +342,7 @@ private struct SwiftUIClipboardCollectionButton: View {
         return onDropPayloads(payloads)
     }
 }
+#endif
 
 private struct ClipboardCollectionChipLabel: View {
     let title: String

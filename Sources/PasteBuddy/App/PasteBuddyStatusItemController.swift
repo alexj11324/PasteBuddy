@@ -31,7 +31,7 @@ final class PasteBuddyStatusItemController: NSObject, NSMenuDelegate {
         )
         button.imagePosition = .imageOnly
         button.imageScaling = .scaleProportionallyDown
-        button.toolTip = NSLocalizedString("message.click_for_pastebuddy_menu", comment: "")
+        button.toolTip = NSLocalizedString("message.menu_bar_item_hint", comment: "")
         button.setAccessibilityLabel(NSLocalizedString("label.pastebuddy_menu_bar_item", comment: ""))
     }
 
