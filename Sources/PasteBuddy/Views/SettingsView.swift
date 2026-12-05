@@ -444,6 +444,8 @@ struct SettingsView: View {
             Section {
                 SettingsModifierShortcutRow(store: store, titleKey: "label.quick_paste", plainText: false)
                 SettingsModifierShortcutRow(store: store, titleKey: "label.plain_text_mode", plainText: true)
+            } footer: {
+                Text("message.quick_paste_shortcuts_help")
             }
             Section {
                 Button("action.reset_all_shortcuts", role: .destructive) {

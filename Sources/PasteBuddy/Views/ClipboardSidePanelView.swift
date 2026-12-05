@@ -47,6 +47,7 @@ struct ClipboardSidePanelView: View {
     @State private var previewRequestID: UUID?
     @State private var pinnedState: Bool?
     @State private var timestampReference = Date()
+    @State private var isFiltersHovered = false
     var body: some View {
         VStack(spacing: 0) {
             toolbar
@@ -156,7 +157,19 @@ struct ClipboardSidePanelView: View {
                 ClipboardPanelFiltersMenu(store: store)
                     .labelStyle(.iconOnly)
                     .buttonStyle(.plain)
-                    .frame(width: 30, height: 30)
+                    .frame(width: 42, height: 38)
+                    .background {
+                        Circle()
+                            .fill(Color.primary.opacity(isFiltersHovered ? 0.12 : 0.055))
+                            .frame(width: 34, height: 34)
+                    }
+                    .overlay {
+                        Circle()
+                            .strokeBorder(.primary.opacity(isFiltersHovered ? 0.14 : 0.075), lineWidth: 1)
+                            .frame(width: 34, height: 34)
+                    }
+                    .contentShape(Circle())
+                    .onHover { isFiltersHovered = $0 }
 
                 Button {
                     store.clearRequestedSettingsDestination()
