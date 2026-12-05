@@ -935,13 +935,7 @@ private struct SettingsSidebarLabel: View {
 
     var body: some View {
         Group {
-            if section == .integrations {
-                Label {
-                    Text(section.titleKey)
-                } icon: {
-                    MCPBrandIcon()
-                }
-            } else if let systemImageName = section.systemImageName {
+            if let systemImageName = section.systemImageName {
                 Label {
                     Text(section.titleKey)
                 } icon: {
@@ -951,31 +945,6 @@ private struct SettingsSidebarLabel: View {
             }
         }
         .accessibilityLabel(Text(section.titleKey))
-    }
-}
-
-private struct MCPBrandIcon: View {
-    var body: some View {
-        GeometryReader { geometry in
-            ZStack {
-                Image("mcp-brand-base", bundle: .module)
-                    .renderingMode(.template)
-                    .resizable()
-                Image("mcp-brand-inset", bundle: .module)
-                    .renderingMode(.template)
-                    .resizable()
-                    .frame(
-                        width: geometry.size.width * 0.665,
-                        height: geometry.size.height * 0.598
-                    )
-                    .offset(
-                        x: geometry.size.width * 0.011,
-                        y: geometry.size.height * -0.062
-                    )
-            }
-        }
-        .frame(width: 16, height: 16)
-        .accessibilityHidden(true)
     }
 }
 
