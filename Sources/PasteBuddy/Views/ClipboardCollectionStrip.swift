@@ -160,14 +160,14 @@ enum ClipboardCollectionStripStyle {
     var height: CGFloat {
         switch self {
         case .shelf: 38
-        case .sidePanel: 30
+        case .sidePanel: 28
         }
     }
 
     var horizontalPadding: CGFloat {
         switch self {
         case .shelf: 11
-        case .sidePanel: 10
+        case .sidePanel: 8
         }
     }
 
@@ -183,7 +183,7 @@ enum ClipboardCollectionStripStyle {
         case .shelf:
             .systemFont(ofSize: NSFont.systemFontSize, weight: .medium)
         case .sidePanel:
-            .systemFont(ofSize: 13, weight: .semibold)
+            .systemFont(ofSize: 12, weight: .semibold)
         }
     }
 
@@ -372,7 +372,7 @@ private struct ClipboardCollectionChipLabel: View {
     private var font: Font {
         switch style {
         case .shelf: .callout.weight(.medium)
-        case .sidePanel: .system(size: 13, weight: .semibold)
+        case .sidePanel: .system(size: 12, weight: .semibold)
         }
     }
 

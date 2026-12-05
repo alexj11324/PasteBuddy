@@ -251,7 +251,7 @@ struct ClipboardSidePanelView: View {
 
     private var quickFilterStrip: some View {
         let collectionOrder = store.collectionOrder.filter { $0 != .pasteStack }
-        return HStack(spacing: 8) {
+        return HStack(spacing: 6) {
             ClipboardCollectionStrip(
                 items: collectionOrder.compactMap {
                     collectionStripItem(for: $0, in: collectionOrder)
@@ -265,8 +265,8 @@ struct ClipboardSidePanelView: View {
                 createNamedPinboard()
             } label: {
                 Image(systemName: "plus")
-                    .font(.system(size: 16, weight: .medium))
-                    .frame(width: 30, height: 30)
+                    .font(.system(size: 14, weight: .semibold))
+                    .frame(width: 26, height: 26)
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
@@ -983,13 +983,13 @@ private struct ClipboardSidePanelListRow: View {
         .padding(.horizontal, 12)
         .frame(height: ClipboardSidePanelMetrics.rowHeight)
         .background {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(Color(nsColor: .windowBackgroundColor).opacity(isSelected ? 0.82 : 0.44))
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(isSelected ? Color.accentColor.opacity(0.90) : Color.primary.opacity(0.08), lineWidth: isSelected ? 1.5 : 1)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(isSelected ? Color.accentColor.opacity(0.48) : Color.primary.opacity(0.08), lineWidth: 1)
         }
         .contextMenu {
             rowActionMenu

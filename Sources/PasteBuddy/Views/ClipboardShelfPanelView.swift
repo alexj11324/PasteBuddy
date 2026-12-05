@@ -2207,12 +2207,12 @@ struct ShelfToolbarCircleIcon: View {
             .frame(width: 42, height: 38)
             .background {
                 Circle()
-                    .fill(.quaternary.opacity(isHovered ? 0.95 : 0))
+                    .fill(Color.primary.opacity(isHovered ? 0.12 : 0.055))
                     .frame(width: 34, height: 34)
             }
             .overlay {
                 Circle()
-                    .strokeBorder(.primary.opacity(isHovered ? 0.08 : 0), lineWidth: 1)
+                    .strokeBorder(.primary.opacity(isHovered ? 0.14 : 0.075), lineWidth: 1)
                     .frame(width: 34, height: 34)
             }
             .contentShape(Circle())
