@@ -1879,14 +1879,14 @@ private struct ShortcutCaptureButton: View {
     @StateObject private var recorder = ShortcutRecorderState()
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 8) {
             Button {
                 recorder.start(soundEffectsEnabled: soundEffectsEnabled, onCapture: onCapture)
             } label: {
                 Text(recorder.isRecording ? "…" : displayName)
-                    .font(.system(size: 13, weight: .medium, design: .monospaced))
+                    .font(.system(size: 14, weight: .medium, design: .monospaced))
                     .lineLimit(1)
-                    .frame(minWidth: 52)
+                    .frame(minWidth: 58, minHeight: 28)
             }
             .buttonStyle(.bordered)
             .controlSize(.regular)
@@ -1903,8 +1903,8 @@ private struct ShortcutCaptureButton: View {
             if let onClear {
                 Button(action: onClear) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 10, weight: .semibold))
-                        .frame(width: 18, height: 18)
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(width: 22, height: 22)
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)

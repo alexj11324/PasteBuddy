@@ -219,12 +219,12 @@ struct ClipboardSidePanelView: View {
         .frame(height: 36)
         .background {
             Capsule()
-                .fill(Color(nsColor: .controlBackgroundColor).opacity(0.86))
-                .background(.regularMaterial, in: Capsule())
+                .fill(Color(nsColor: .controlBackgroundColor).opacity(0.22))
+                .background(.thinMaterial, in: Capsule())
         }
         .overlay {
             Capsule()
-                .strokeBorder(Color.primary.opacity(isSearchFocused ? 0.22 : 0.12), lineWidth: 1)
+                .strokeBorder(Color.primary.opacity(isSearchFocused ? 0.28 : 0.16), lineWidth: 1)
         }
         .clipShape(Capsule())
         .contentShape(Capsule())
