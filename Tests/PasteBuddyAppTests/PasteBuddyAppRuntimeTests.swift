@@ -934,14 +934,20 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         )
         XCTAssertTrue(
             ClipboardPanelUndoKeyCommand.matches(
-                keyCode: UInt16(kVK_ANSI_Z),
+                charactersIgnoringModifiers: "z",
                 modifierFlags: [.command]
             )
         )
         XCTAssertFalse(
             ClipboardPanelUndoKeyCommand.matches(
-                keyCode: UInt16(kVK_ANSI_Z),
+                charactersIgnoringModifiers: "z",
                 modifierFlags: [.command, .shift]
+            )
+        )
+        XCTAssertFalse(
+            ClipboardPanelUndoKeyCommand.matches(
+                charactersIgnoringModifiers: "y",
+                modifierFlags: [.command]
             )
         )
 
@@ -951,6 +957,8 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(request.isHandled)
 
         let controllerSource = try sourceFileContents("Sources/PasteBuddy/App/ClipboardShelfPanelController.swift")
+        XCTAssertTrue(controllerSource.contains("!event.isARepeat"))
+        XCTAssertTrue(controllerSource.contains("PinboardItemDragPayload.activeInProcessPayload = nil"))
         XCTAssertTrue(controllerSource.contains("ClipboardPanelDeleteKeyCommand.matches("))
         XCTAssertTrue(controllerSource.contains("NotificationCenter.default.post(name: .pasteBuddyPanelDeleteKey"))
         for path in [
@@ -1799,7 +1807,7 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(controllerSource.contains("resetPanelPresentationState()"))
         XCTAssertTrue(controllerSource.contains("store.selectSingleItem(store.filteredItems(for: store.selectedScope).first?.id)"))
         XCTAssertTrue(controllerSource.contains("closeShelfAuxiliaryWindows()"))
-        XCTAssertTrue(controllerSource.contains("for window in NSApp.windows where Self.isShelfAuxiliaryWindow(window)"))
+        XCTAssertTrue(controllerSource.contains("window.identifier?.rawValue != ClipboardShelfWindowIdentifiers.modalDialog"))
     }
 
     func testShelfExpandedImagePreviewHydratesFullAssetAndOwnsContextualOCR() throws {

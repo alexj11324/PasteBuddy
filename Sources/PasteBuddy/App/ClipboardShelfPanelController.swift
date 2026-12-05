@@ -77,13 +77,13 @@ enum ClipboardPanelDeleteKeyCommand {
 
 enum ClipboardPanelUndoKeyCommand {
     static func matches(
-        keyCode: UInt16,
+        charactersIgnoringModifiers: String?,
         modifierFlags: NSEvent.ModifierFlags
     ) -> Bool {
         let modifiers = modifierFlags
             .intersection(.deviceIndependentFlagsMask)
             .subtracting([.capsLock, .function, .numericPad])
-        return Int(keyCode) == kVK_ANSI_Z && modifiers == .command
+        return charactersIgnoringModifiers?.lowercased() == "z" && modifiers == .command
     }
 }
 
@@ -659,6 +659,9 @@ final class ClipboardShelfPanelController: NSObject {
     private func startPanelKeyMonitoring(for panel: NSPanel) {
         stopPanelKeyMonitoring()
         localKeyDownMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak panel] event in
+            if Int(event.keyCode) == kVK_Escape {
+                PinboardItemDragPayload.activeInProcessPayload = nil
+            }
             guard let panel, panel.isVisible, event.window === panel else {
                 return event
             }
@@ -670,7 +673,8 @@ final class ClipboardShelfPanelController: NSObject {
                 NotificationCenter.default.post(name: .pasteBuddyPanelArrowKey, object: request)
                 return request.isHandled ? nil : event
             }
-            if ClipboardPanelDeleteKeyCommand.matches(
+            if !event.isARepeat,
+               ClipboardPanelDeleteKeyCommand.matches(
                 keyCode: event.keyCode,
                 modifierFlags: event.modifierFlags
             ) {
@@ -679,7 +683,7 @@ final class ClipboardShelfPanelController: NSObject {
                 return request.isHandled ? nil : event
             }
             if ClipboardPanelUndoKeyCommand.matches(
-                keyCode: event.keyCode,
+                charactersIgnoringModifiers: event.charactersIgnoringModifiers,
                 modifierFlags: event.modifierFlags
             ) {
                 let request = ClipboardPanelUndoKeyRequest()
@@ -1076,7 +1080,8 @@ final class ClipboardShelfPanelController: NSObject {
     }
 
     private func closeShelfAuxiliaryWindows() {
-        for window in NSApp.windows where Self.isShelfAuxiliaryWindow(window) {
+        for window in NSApp.windows where Self.isShelfAuxiliaryWindow(window)
+            && window.identifier?.rawValue != ClipboardShelfWindowIdentifiers.modalDialog {
             window.orderOut(nil)
         }
     }
