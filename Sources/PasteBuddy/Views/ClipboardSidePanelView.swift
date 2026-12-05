@@ -251,25 +251,15 @@ struct ClipboardSidePanelView: View {
 
     private var quickFilterStrip: some View {
         let collectionOrder = store.collectionOrder.filter { $0 != .pasteStack }
-        let items = collectionOrder.compactMap {
-            collectionStripItem(for: $0, in: collectionOrder)
-        }
-        let itemWidth = items.reduce(CGFloat.zero) { width, item in
-            width + ClipboardCollectionStripStyle.sidePanel.itemWidth(for: item.title)
-        }
-        let stripWidth = itemWidth + CGFloat(max(items.count - 1, 0)) * 8
         return HStack(spacing: 8) {
-            ScrollView(.horizontal) {
-                ClipboardCollectionStrip(
-                    items: items,
-                    style: .sidePanel,
-                    accessibilityLabel: localized("label.clipboard_collections"),
-                    onReorder: reorderCollection
-                )
-                .frame(width: stripWidth, height: ClipboardCollectionStripStyle.sidePanel.height)
-            }
-            .scrollIndicators(.never, axes: .horizontal)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            ClipboardCollectionStrip(
+                items: collectionOrder.compactMap {
+                    collectionStripItem(for: $0, in: collectionOrder)
+                },
+                style: .sidePanel,
+                accessibilityLabel: localized("label.clipboard_collections"),
+                onReorder: reorderCollection
+            )
 
             Button {
                 createNamedPinboard()

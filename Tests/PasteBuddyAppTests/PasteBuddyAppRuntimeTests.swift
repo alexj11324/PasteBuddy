@@ -3409,7 +3409,7 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         let bridgeSource = try sourceFileContents("Sources/PasteBuddy/Views/ClipboardCollectionStrip.swift")
 
         XCTAssertEqual(shelfSource.components(separatedBy: ".scrollIndicators(.never, axes: .horizontal)").count - 1, 1)
-        XCTAssertEqual(sideSource.components(separatedBy: ".scrollIndicators(.never, axes: .horizontal)").count - 1, 1)
+        XCTAssertFalse(sideSource.contains(".scrollIndicators(.never, axes: .horizontal)"))
         XCTAssertTrue(bridgeSource.contains("scrollView.hasHorizontalScroller = false"))
         XCTAssertTrue(bridgeSource.contains("scrollView.hasVerticalScroller = false"))
         XCTAssertFalse(shelfSource.contains(".scrollIndicators(.hidden)"))
