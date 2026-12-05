@@ -525,6 +525,10 @@ cat >"$INFO_PLIST" <<PLIST
 </plist>
 PLIST
 
+/usr/bin/plutil -insert UTExportedTypeDeclarations -json \
+  '[{"UTTypeIdentifier":"app.pastebuddy.pinboard-item-ids","UTTypeConformsTo":["public.data"],"UTTypeDescription":"PasteBuddy Pinboard Items"}]' \
+  "$INFO_PLIST"
+
 CONFIGURED_SENTRY_DSN="$(resolve_sentry_dsn)"
 CONFIGURED_SENTRY_ENVIRONMENT="${PASTEBUDDY_SENTRY_ENVIRONMENT:-}"
 if [[ -n "$CONFIGURED_SENTRY_DSN" ]]; then

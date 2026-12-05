@@ -52,20 +52,39 @@ enum ClipboardCollectionIndexMoveResolver {
     }
 }
 
+
 @MainActor
 enum ClipboardCollectionDropPayloadDecoder {
     static let pasteboardType = NSPasteboard.PasteboardType(
         UTType.pasteBuddyPinboardItemIDs.identifier
     )
+    static let jsonPasteboardType = NSPasteboard.PasteboardType(UTType.json.identifier)
+    static let pasteboardTypes = [pasteboardType, jsonPasteboardType]
+
+    static func pasteboardCanDecodePayloads(_ pasteboard: NSPasteboard) -> Bool {
+        guard let types = pasteboard.types else { return false }
+        return types.contains { pasteboardTypes.contains($0) }
+    }
 
     static func payloads(from pasteboard: NSPasteboard) -> [PinboardItemDragPayload] {
-        let itemRepresentations = pasteboard.pasteboardItems?.compactMap {
-            $0.data(forType: pasteboardType)
-        } ?? []
-        return payloads(
-            itemRepresentations: itemRepresentations,
-            pasteboardRepresentation: pasteboard.data(forType: pasteboardType)
-        )
+        for type in pasteboardTypes {
+            let itemRepresentations = pasteboard.pasteboardItems?.compactMap {
+                $0.data(forType: type)
+            } ?? []
+            let decoded = payloads(
+                itemRepresentations: itemRepresentations,
+                pasteboardRepresentation: pasteboard.data(forType: type)
+            )
+            if !decoded.isEmpty {
+                return decoded
+            }
+        }
+        return activeInProcessPayloadFallback()
+    }
+
+    private static func activeInProcessPayloadFallback() -> [PinboardItemDragPayload] {
+        guard let payload = PinboardItemDragPayload.activeInProcessPayload else { return [] }
+        return [payload]
     }
 
     static func payloads(
@@ -413,10 +432,9 @@ private struct AppKitClipboardCollectionStrip: NSViewRepresentable {
             ClipboardCollectionViewItem.self,
             forItemWithIdentifier: ClipboardCollectionViewItem.reuseIdentifier
         )
-        collectionView.registerForDraggedTypes([
-            Coordinator.reorderPasteboardType,
-            ClipboardCollectionDropPayloadDecoder.pasteboardType,
-        ])
+        collectionView.registerForDraggedTypes(
+            [Coordinator.reorderPasteboardType] + ClipboardCollectionDropPayloadDecoder.pasteboardTypes
+        )
         collectionView.setDraggingSourceOperationMask(.move, forLocal: true)
         collectionView.onDraggingExited = { [weak coordinator = context.coordinator] in
             coordinator?.handleDraggingExited()
@@ -458,6 +476,8 @@ private struct AppKitClipboardCollectionStrip: NSViewRepresentable {
         private var dropTargetID: ClipboardCollectionID?
         private var isReorderDragActive = false
         private var didAcceptReorderDrag = false
+        private var hasAlignedSelectedItem = false
+        private var dragReleaseTimer: Timer?
 
         init(
             items: [ClipboardCollectionStripItem],
@@ -468,6 +488,64 @@ private struct AppKitClipboardCollectionStrip: NSViewRepresentable {
             self.committedItems = items
             self.style = style
             self.onReorder = onReorder
+            super.init()
+            NotificationCenter.default.addObserver(
+                self,
+                selector: #selector(handlePanelPointerDidEnd),
+                name: .pasteBuddyPanelPointerDidEnd,
+                object: nil
+            )
+            NotificationCenter.default.addObserver(
+                self,
+                selector: #selector(handlePinboardDragDidStart),
+                name: .pasteBuddyPinboardDragDidStart,
+                object: nil
+            )
+        }
+
+        deinit {
+            NotificationCenter.default.removeObserver(self)
+        }
+
+        @objc
+        private func handlePinboardDragDidStart() {
+            dragReleaseTimer?.invalidate()
+            dragReleaseTimer = Timer.scheduledTimer(
+                timeInterval: 0.05,
+                target: self,
+                selector: #selector(handleDragReleaseTimer),
+                userInfo: nil,
+                repeats: true
+            )
+        }
+
+        @objc
+        private func handleDragReleaseTimer() {
+            guard (NSEvent.pressedMouseButtons & (1 << 0)) == 0 else { return }
+            dragReleaseTimer?.invalidate()
+            dragReleaseTimer = nil
+            finishInProcessPinboardDrag()
+        }
+
+        @objc
+        private func handlePanelPointerDidEnd() {
+            finishInProcessPinboardDrag()
+        }
+
+        private func finishInProcessPinboardDrag() {
+            guard let payload = PinboardItemDragPayload.activeInProcessPayload else { return }
+            PinboardItemDragPayload.activeInProcessPayload = nil
+            guard let collectionView,
+                  let window = collectionView.window else { return }
+            let windowPoint = window.convertPoint(fromScreen: NSEvent.mouseLocation)
+            let point = collectionView.convert(windowPoint, from: nil)
+            for (index, item) in items.enumerated() where item.onDropPayloads != nil {
+                let indexPath = IndexPath(item: index, section: 0)
+                guard let frame = collectionView.layoutAttributesForItem(at: indexPath)?.frame else { continue }
+                guard frame.contains(point) else { continue }
+                _ = item.onDropPayloads?([payload])
+                return
+            }
         }
 
         func update(
@@ -475,6 +553,7 @@ private struct AppKitClipboardCollectionStrip: NSViewRepresentable {
             style: ClipboardCollectionStripStyle,
             onReorder: @escaping (ClipboardCollectionID, ClipboardCollectionID, Bool) -> Bool
         ) {
+            let previousSelectedID = self.items.first(where: \.isSelected)?.id
             self.style = style
             self.onReorder = onReorder
 
@@ -499,6 +578,8 @@ private struct AppKitClipboardCollectionStrip: NSViewRepresentable {
                 && oldSnapshot.allSatisfy(newSnapshot.contains)
             committedItems = items
             self.items = items
+            let selectedIDChanged = previousSelectedID != items.first(where: \.isSelected)?.id
+            scrollSelectedItemIntoViewIfNeeded(force: selectedIDChanged)
             guard let collectionView else { return }
             guard oldSnapshot != newSnapshot else {
                 reconfigureVisibleItems(in: collectionView)
@@ -512,6 +593,50 @@ private struct AppKitClipboardCollectionStrip: NSViewRepresentable {
             reloadPreservingScroll(in: collectionView)
         }
 
+        private func scrollSelectedItemIntoViewIfNeeded(force: Bool = false) {
+            guard force || !hasAlignedSelectedItem else { return }
+            DispatchQueue.main.async { [weak self, weak collectionView] in
+                guard let self,
+                      let collectionView,
+                      let selectedIndex = self.items.firstIndex(where: \.isSelected) else { return }
+                collectionView.layoutSubtreeIfNeeded()
+                let indexPath = IndexPath(item: selectedIndex, section: 0)
+                guard collectionView.layoutAttributesForItem(at: indexPath) != nil else { return }
+                collectionView.scrollToItems(
+                    at: [indexPath],
+                    scrollPosition: .nearestHorizontalEdge
+                )
+                self.hasAlignedSelectedItem = true
+            }
+        }
+
+        private func dropConfiguration(
+            for model: ClipboardCollectionStripItem
+        ) -> ClipboardCollectionItemDropConfiguration? {
+            guard let onDropPayloads = model.onDropPayloads else { return nil }
+            return ClipboardCollectionItemDropConfiguration(
+                validate: { draggingInfo in
+                    ClipboardCollectionDropPayloadDecoder.pasteboardCanDecodePayloads(
+                        draggingInfo.draggingPasteboard
+                    )
+                },
+                accept: { draggingInfo in
+                    let payloads = ClipboardCollectionDropPayloadDecoder.payloads(
+                        from: draggingInfo.draggingPasteboard
+                    )
+                    return !payloads.isEmpty && onDropPayloads(payloads)
+                },
+                setTargeted: { [weak self] targeted in
+                    guard let self else { return }
+                    if targeted {
+                        self.setDropTarget(model.id)
+                    } else if self.dropTargetID == model.id {
+                        self.setDropTarget(nil)
+                    }
+                }
+            )
+        }
+
         private func reconfigureVisibleItems(in collectionView: NSCollectionView) {
             for case let item as ClipboardCollectionViewItem in collectionView.visibleItems() {
                 guard let indexPath = collectionView.indexPath(for: item),
@@ -520,7 +645,8 @@ private struct AppKitClipboardCollectionStrip: NSViewRepresentable {
                 item.configure(
                     model: model,
                     style: style,
-                    isDropTargeted: dropTargetID == model.id
+                    isDropTargeted: dropTargetID == model.id,
+                    dropConfiguration: dropConfiguration(for: model)
                 )
             }
         }
@@ -548,7 +674,8 @@ private struct AppKitClipboardCollectionStrip: NSViewRepresentable {
             item.configure(
                 model: model,
                 style: style,
-                isDropTargeted: dropTargetID == model.id
+                isDropTargeted: dropTargetID == model.id,
+                dropConfiguration: dropConfiguration(for: model)
             )
             return item
         }
@@ -798,6 +925,12 @@ private final class ClipboardCollectionScrollView: NSScrollView {
     override func flashScrollers() {}
 }
 
+private struct ClipboardCollectionItemDropConfiguration {
+    let validate: (NSDraggingInfo) -> Bool
+    let accept: (NSDraggingInfo) -> Bool
+    let setTargeted: (Bool) -> Void
+}
+
 private struct ItemSnapshot: Equatable {
     let id: ClipboardCollectionID
     let title: String
@@ -843,9 +976,12 @@ private final class ClipboardCollectionViewItem: NSCollectionViewItem {
     func configure(
         model: ClipboardCollectionStripItem,
         style: ClipboardCollectionStripStyle,
-        isDropTargeted: Bool
+        isDropTargeted: Bool,
+        dropConfiguration: ClipboardCollectionItemDropConfiguration?
     ) {
-        (view as? ClipboardCollectionItemView)?.activation = model.action
+        let itemView = view as? ClipboardCollectionItemView
+        itemView?.activation = model.action
+        itemView?.dropConfiguration = dropConfiguration
         let rootView = ClipboardCollectionChipLabel(
             title: model.title,
             isSelected: model.isSelected,
@@ -904,15 +1040,48 @@ private final class ClipboardCollectionViewItem: NSCollectionViewItem {
 @MainActor
 private final class ClipboardCollectionItemView: NSView {
     var activation: (() -> Void)?
+    var dropConfiguration: ClipboardCollectionItemDropConfiguration?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         installClickRecognizer()
+        registerForDraggedTypes(ClipboardCollectionDropPayloadDecoder.pasteboardTypes)
     }
 
     required init?(coder: NSCoder) {
         super.init(coder: coder)
         installClickRecognizer()
+        registerForDraggedTypes(ClipboardCollectionDropPayloadDecoder.pasteboardTypes)
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        return dragOperation(for: sender)
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        dragOperation(for: sender)
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        dropConfiguration?.setTargeted(false)
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        defer { dropConfiguration?.setTargeted(false) }
+        return dropConfiguration?.accept(sender) == true
+    }
+
+    override func concludeDragOperation(_ sender: NSDraggingInfo?) {
+        dropConfiguration?.setTargeted(false)
+    }
+
+    private func dragOperation(for sender: NSDraggingInfo) -> NSDragOperation {
+        guard dropConfiguration?.validate(sender) == true else {
+            dropConfiguration?.setTargeted(false)
+            return []
+        }
+        dropConfiguration?.setTargeted(true)
+        return .copy
     }
 
     private func installClickRecognizer() {

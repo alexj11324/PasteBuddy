@@ -5430,13 +5430,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Press Space to preview. Press Return to paste."
+            "value": "Press Space to preview. Press Return to paste. Press Delete to remove."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按空格键预览，按 Return 粘贴。"
+            "value": "按空格键预览，按 Return 粘贴，按 Delete 删除。"
           }
         }
       },
@@ -11929,6 +11929,22 @@
         }
       }
     },
+    "format.empty_smart_collection_title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有%@"
+          }
+        }
+      }
+    },
     "format.quick_paste_index": {
       "localizations": {
         "en": {
@@ -15052,6 +15068,22 @@
         }
       }
     },
+    "label.no_matching_items": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Matching Items"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有匹配项目"
+          }
+        }
+      }
+    },
     "label.no_custom_capture_rules": {
       "localizations": {
         "en": {
@@ -15513,6 +15545,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "贴图组"
+          }
+        }
+      }
+    },
+    "label.pinboard_is_empty": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pinboard Is Empty"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收藏板为空"
           }
         }
       }
@@ -17457,6 +17505,22 @@
         }
       }
     },
+    "message.copy_matching_content_or_drag_items_here": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy matching content or drag items here to fill this collection."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制匹配内容，或把项目拖到这里来填充此集合。"
+          }
+        }
+      }
+    },
     "message.copy_text_links_images_or_files_to": {
       "localizations": {
         "en": {
@@ -17805,6 +17869,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "当前 macOS 版本不支持原生翻译。"
+          }
+        }
+      }
+    },
+    "message.no_matching_items_try_another_search_or_clear_filters": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try a different search or clear the active filters."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请尝试其他搜索，或清除当前过滤条件。"
+          }
+        }
+      }
+    },
+    "message.pin_items_or_drag_them_here": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Pin in an item’s menu or drag items here to fill this pinboard."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在项目菜单中选择“固定”，或把项目拖到这里来填充此收藏板。"
+          }
+        }
+      }
+    },
+    "message.new_pinboard_name_help": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a name for the pinboard. Save is unavailable until you enter a name."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入收藏板名称。输入名称后才能保存。"
           }
         }
       }
@@ -18166,13 +18278,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Press Space to preview. Press Return to paste."
+            "value": "Press Space to preview. Press Return to paste. Press Delete to remove."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按空格键预览，按 Return 粘贴。"
+            "value": "按空格键预览，按 Return 粘贴，按 Delete 删除。"
           }
         }
       }

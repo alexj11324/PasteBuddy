@@ -115,6 +115,7 @@ enum ClipboardPanelSearchInput {
 struct ClipboardShelfPanelView: View {
     private static let basePasteSearchAnimation = Animation.smooth(duration: 0.24, extraBounce: 0)
 
+    @Environment(\.openSettings) private var openSettings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Bindable var store: PasteBuddyStore
     @Binding var isPinned: Bool
@@ -140,6 +141,17 @@ struct ClipboardShelfPanelView: View {
     @State private var pinnedState: Bool?
 
     var body: some View {
+        withPanelCommandHandlers(panelContent)
+            .task {
+                await HistoryCardTimestampTicker.run {
+                    timestampReference = $0
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(localized("label.pastebuddy_clipboard_shelf"))
+    }
+
+    private var panelContent: some View {
         VStack(spacing: 0) {
             toolbar
                 .zIndex(1)
@@ -185,58 +197,64 @@ struct ClipboardShelfPanelView: View {
         .focusable(true)
         .focusEffectDisabled()
         .focused($isShelfFocused)
-        .onCopyCommand {
-            let items = selectedItemsInDisplayOrder
-            return ClipboardPanelCopyCoordinator.itemProviders(
-                for: items,
-                sourceWindow: NSApp.keyWindow
-            ) { item in
-                await store.hydratedItem(for: item)
+    }
+
+    private func withPanelCommandHandlers<Content: View>(_ content: Content) -> some View {
+        content
+            .onCopyCommand {
+                copyCommandItemProviders()
             }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .pasteBuddyCopyPanelSelection)) { _ in
-            copySelectedItems()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .pasteBuddyPastePanelSelection)) { _ in
-            pasteSelected(format: store.defaultPasteFormat)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .pasteBuddyCyclePanelPinboard)) { notification in
-            guard let direction = notification.object as? PinboardCycleDirection else { return }
-            cyclePinboard(direction)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .pasteBuddyPanelArrowKey)) { notification in
-            guard let request = notification.object as? ClipboardPanelArrowKeyRequest else { return }
-            handlePanelArrowKey(request)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .pasteBuddyPanelPreviewKey)) { notification in
-            guard let request = notification.object as? ClipboardPanelPreviewKeyRequest,
-                  !isSearchFocused else { return }
-            toggleSelectedItemPreview()
-            request.markHandled()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .pasteBuddyPanelQuickPaste)) { notification in
-            guard let request = notification.object as? ClipboardPanelQuickPasteRequest,
-                  ClipboardPanelHistoryAvailability.allowsActions(
-                      scope: shelfScope,
-                      errorMessage: store.historyQueryErrorMessage
-                  ),
-                  let item = store.quickPasteItem(
-                      atOneBasedIndex: request.oneBasedIndex,
-                      in: shelfScope
-                  ) else { return }
-            request.markHandled()
-            pasteItem(item, format: request.format)
-        }
-        .onKeyPress(phases: .down) { keyPress in
-            handleShelfKeyPress(keyPress, allowsPreview: true)
-        }
-        .task {
-            await HistoryCardTimestampTicker.run {
-                timestampReference = $0
+            .onReceive(NotificationCenter.default.publisher(for: .pasteBuddyCopyPanelSelection)) { _ in
+                copySelectedItems()
             }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(localized("label.pastebuddy_clipboard_shelf"))
+            .onReceive(NotificationCenter.default.publisher(for: .pasteBuddyPastePanelSelection)) { _ in
+                pasteSelected(format: store.defaultPasteFormat)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .pasteBuddyCyclePanelPinboard)) { notification in
+                guard let direction = notification.object as? PinboardCycleDirection else { return }
+                cyclePinboard(direction)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .pasteBuddyPanelArrowKey)) { notification in
+                guard let request = notification.object as? ClipboardPanelArrowKeyRequest else { return }
+                handlePanelArrowKey(request)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .pasteBuddyPanelPreviewKey)) { notification in
+                guard let request = notification.object as? ClipboardPanelPreviewKeyRequest,
+                      !isSearchFocused else { return }
+                toggleSelectedItemPreview()
+                request.markHandled()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .pasteBuddyPanelDeleteKey)) { notification in
+                guard let request = notification.object as? ClipboardPanelDeleteKeyRequest,
+                      !isSearchFocused,
+                      shelfInteraction.previewedID == nil,
+                      deleteSelectedItems() else { return }
+                request.markHandled()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .pasteBuddyPanelUndoDelete)) { notification in
+                guard let request = notification.object as? ClipboardPanelUndoKeyRequest,
+                      !isSearchFocused,
+                      shelfInteraction.previewedID == nil,
+                      store.canUndoDelete else { return }
+                store.undoLastDeletion()
+                request.markHandled()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .pasteBuddyPanelQuickPaste)) { notification in
+                guard let request = notification.object as? ClipboardPanelQuickPasteRequest,
+                      ClipboardPanelHistoryAvailability.allowsActions(
+                          scope: shelfScope,
+                          errorMessage: store.historyQueryErrorMessage
+                      ),
+                      let item = store.quickPasteItem(
+                          atOneBasedIndex: request.oneBasedIndex,
+                          in: shelfScope
+                      ) else { return }
+                request.markHandled()
+                pasteItem(item, format: request.format)
+            }
+            .onKeyPress(phases: .down) { keyPress in
+                handleShelfKeyPress(keyPress, allowsPreview: true)
+            }
     }
 
     private var toolbar: some View {
@@ -307,7 +325,19 @@ struct ClipboardShelfPanelView: View {
                     } label: {
                         Label("action.undo_delete", systemImage: "arrow.uturn.backward")
                     }
+                    .keyboardShortcut("z", modifiers: [.command])
                     .disabled(!store.canUndoDelete)
+
+                    Divider()
+
+                    Button {
+                        store.clearRequestedSettingsDestination()
+                        onDismissImmediately()
+                        openSettings()
+                        NSApp.activate(ignoringOtherApps: true)
+                    } label: {
+                        Label("action.open_settings", systemImage: "gearshape")
+                    }
                 } label: {
                     ShelfToolbarCircleIcon(systemName: "ellipsis")
                 }
@@ -734,6 +764,9 @@ struct ClipboardShelfPanelView: View {
                     onPin: { pinboardID in
                         store.pinItem(item.id, to: pinboardID)
                     },
+                    onUnpin: { pinboardID in
+                        store.removeItem(item.id, fromPinboard: pinboardID)
+                    },
                     onScreenPin: {
                         Task { @MainActor in
                             ScreenPinController.shared.pin(
@@ -756,14 +789,38 @@ struct ClipboardShelfPanelView: View {
         if shelfScope != .pasteStack, let error = store.historyQueryErrorMessage {
             return error
         }
-        return shelfScope == .pasteStack ? localized("action.paste_stack_is_empty") : localized("label.no_clipboard_items")
+        if shelfScope == .pasteStack {
+            return localized("action.paste_stack_is_empty")
+        }
+        if isEmptyBecauseOfSearchOrFilters {
+            return localized("label.no_matching_items")
+        }
+        if let category = currentSmartCategory {
+            return localized("format.empty_smart_collection_title", localized(category.displayName))
+        }
+        if case .pinboard = shelfScope {
+            return localized("label.pinboard_is_empty")
+        }
+        return localized("label.no_clipboard_items")
     }
 
     private var emptySystemImage: String {
         if shelfScope != .pasteStack, store.historyQueryErrorMessage != nil {
             return "exclamationmark.triangle"
         }
-        return shelfScope == .pasteStack ? "tray" : "doc.on.clipboard"
+        if shelfScope == .pasteStack {
+            return "tray"
+        }
+        if isEmptyBecauseOfSearchOrFilters {
+            return "magnifyingglass"
+        }
+        if let category = currentSmartCategory {
+            return category.systemImageName
+        }
+        if case .pinboard = shelfScope {
+            return "pin"
+        }
+        return "doc.on.clipboard"
     }
 
     private var emptyDescription: String {
@@ -773,7 +830,27 @@ struct ClipboardShelfPanelView: View {
         if shelfScope == .pasteStack {
             return store.isPasteStackActive ? localized("message.new_copies_will_appear_here") : localized("message.start_collecting_copied_items")
         }
+        if isEmptyBecauseOfSearchOrFilters {
+            return localized("message.no_matching_items_try_another_search_or_clear_filters")
+        }
+        if currentSmartCategory != nil {
+            return localized("message.copy_matching_content_or_drag_items_here")
+        }
+        if case .pinboard = shelfScope {
+            return localized("message.pin_items_or_drag_them_here")
+        }
         return localized("message.copy_text_links_images_or_files_to")
+    }
+
+    private var isEmptyBecauseOfSearchOrFilters: Bool {
+        hasSearchText || store.hasActiveFilters
+    }
+
+    private var currentSmartCategory: SmartPinboardCategory? {
+        guard case .pinboard(let id) = shelfScope else { return nil }
+        return SmartPinboardCategory.allCases.first { category in
+            store.smartPinboard(for: category)?.id == id
+        }
     }
 
     private func moveSelection(_ direction: MoveCommandDirection) {
@@ -977,6 +1054,23 @@ struct ClipboardShelfPanelView: View {
         }
     }
 
+    private func copyCommandItemProviders() -> [NSItemProvider] {
+        ClipboardPanelCopyCoordinator.itemProviders(
+            for: selectedItemsInDisplayOrder,
+            sourceWindow: NSApp.keyWindow
+        ) { item in
+            await store.hydratedItem(for: item)
+        }
+    }
+
+    private func deleteSelectedItems() -> Bool {
+        let items = selectedItemsInDisplayOrder
+        guard !items.isEmpty else { return false }
+        dismissPreparedPreview()
+        store.removeItems(items.map(\.id))
+        return true
+    }
+
     private func reloadHistory() {
         Task { @MainActor in
             await reloadClipboardHistory()
@@ -1030,22 +1124,11 @@ struct ClipboardShelfPanelView: View {
             }
         }
 
-        if modifiers == .command {
-            let characters = keyPress.characters.lowercased()
-            if characters == "f" {
-                setSearchFocused(true)
-                return .handled
-            }
-            if let index = Int(characters), (1...9).contains(index),
-               ClipboardPanelHistoryAvailability.allowsActions(
-                   scope: shelfScope,
-                   errorMessage: store.historyQueryErrorMessage
-               ),
-               let item = store.quickPasteItem(atOneBasedIndex: index, in: shelfScope) {
-                pasteItem(item, format: store.defaultPasteFormat)
-                return .handled
-            }
+        if modifiers == .command, keyPress.characters.lowercased() == "f" {
+            setSearchFocused(true)
+            return .handled
         }
+
 
         if ClipboardPanelSearchInput.accepts(modifiers), !isSearchFocused, beginSearch(with: keyPress.characters) {
             return .handled
@@ -1310,6 +1393,7 @@ private struct ClipboardShelfCard: View {
     let onPaste: (PasteFormat) -> Void
     let onCopy: (PasteFormat) -> Void
     let onPin: (UUID) -> Void
+    let onUnpin: (UUID) -> Void
     let onScreenPin: () -> Void
     let onDelete: () -> Void
 
@@ -1370,8 +1454,21 @@ private struct ClipboardShelfCard: View {
             }
             Menu("action.pin") {
                 ForEach(pinboards) { pinboard in
-                    Button(pinboard.name) {
-                        onPin(pinboard.id)
+                    let isPinned = pinboard.itemIDs.contains(item.id)
+                    Button {
+                        if isPinned {
+                            onUnpin(pinboard.id)
+                        } else {
+                            onPin(pinboard.id)
+                        }
+                    } label: {
+                        Label {
+                            Text(pinboard.name)
+                        } icon: {
+                            if isPinned {
+                                Image(systemName: "checkmark")
+                            }
+                        }
                     }
                 }
             }

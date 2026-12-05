@@ -392,6 +392,8 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(buildScript.contains("Stable development app does not match the current integrated commit"))
         XCTAssertTrue(buildScript.contains("shelf|side-panel)"))
         XCTAssertTrue(buildScript.contains("CFBundleURLTypes"))
+        XCTAssertTrue(buildScript.contains("UTExportedTypeDeclarations"))
+        XCTAssertTrue(buildScript.contains("app.pastebuddy.pinboard-item-ids"))
         XCTAssertTrue(buildScript.contains("\"CFBundleURLSchemes\":[\"pastebuddy-dev\"]"))
         XCTAssertFalse(buildScript.contains("--open-capture"))
         XCTAssertFalse(buildScript.contains("NSScreenCaptureUsageDescription"))
@@ -900,6 +902,66 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
             let source = try sourceFileContents(path)
             XCTAssertTrue(source.contains("NotificationCenter.default.publisher(for: .pasteBuddyPanelPreviewKey)"))
             XCTAssertTrue(source.contains("toggleSelectedItemPreview()"))
+            XCTAssertTrue(source.contains("!isSearchFocused"))
+            XCTAssertTrue(source.contains("request.markHandled()"))
+        }
+    }
+
+    func testClipboardPanelDeleteKeyRoutesAtTheWindowLevel() throws {
+        XCTAssertTrue(
+            ClipboardPanelDeleteKeyCommand.matches(
+                keyCode: UInt16(kVK_Delete),
+                modifierFlags: []
+            )
+        )
+        XCTAssertTrue(
+            ClipboardPanelDeleteKeyCommand.matches(
+                keyCode: UInt16(kVK_ForwardDelete),
+                modifierFlags: [.function, .numericPad]
+            )
+        )
+        XCTAssertFalse(
+            ClipboardPanelDeleteKeyCommand.matches(
+                keyCode: UInt16(kVK_Delete),
+                modifierFlags: [.command]
+            )
+        )
+        XCTAssertFalse(
+            ClipboardPanelDeleteKeyCommand.matches(
+                keyCode: UInt16(kVK_ANSI_A),
+                modifierFlags: []
+            )
+        )
+        XCTAssertTrue(
+            ClipboardPanelUndoKeyCommand.matches(
+                keyCode: UInt16(kVK_ANSI_Z),
+                modifierFlags: [.command]
+            )
+        )
+        XCTAssertFalse(
+            ClipboardPanelUndoKeyCommand.matches(
+                keyCode: UInt16(kVK_ANSI_Z),
+                modifierFlags: [.command, .shift]
+            )
+        )
+
+        let request = ClipboardPanelDeleteKeyRequest()
+        XCTAssertFalse(request.isHandled)
+        request.markHandled()
+        XCTAssertTrue(request.isHandled)
+
+        let controllerSource = try sourceFileContents("Sources/PasteBuddy/App/ClipboardShelfPanelController.swift")
+        XCTAssertTrue(controllerSource.contains("ClipboardPanelDeleteKeyCommand.matches("))
+        XCTAssertTrue(controllerSource.contains("NotificationCenter.default.post(name: .pasteBuddyPanelDeleteKey"))
+        for path in [
+            "Sources/PasteBuddy/Views/ClipboardShelfPanelView.swift",
+            "Sources/PasteBuddy/Views/ClipboardSidePanelView.swift",
+        ] {
+            let source = try sourceFileContents(path)
+            XCTAssertTrue(source.contains("NotificationCenter.default.publisher(for: .pasteBuddyPanelDeleteKey)"))
+            XCTAssertTrue(source.contains("deleteSelectedItems()"))
+            XCTAssertTrue(source.contains("pasteBuddyPanelUndoDelete"))
+            XCTAssertTrue(source.contains("store.undoLastDeletion()"))
             XCTAssertTrue(source.contains("!isSearchFocused"))
             XCTAssertTrue(source.contains("request.markHandled()"))
         }
@@ -2089,7 +2151,7 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(stripSource.contains("onDropPayloads: { dropItems($0, into: .smartCategory(category)) }"))
         XCTAssertTrue(stripSource.contains("onDropPayloads: { dropItems($0, into: .pinboard(pinboard.id)) }"))
         XCTAssertTrue(bridgeSource.contains("UTType.pasteBuddyPinboardItemIDs.identifier"))
-        XCTAssertTrue(bridgeSource.contains("registerForDraggedTypes(["))
+        XCTAssertTrue(bridgeSource.contains("registerForDraggedTypes("))
         XCTAssertTrue(bridgeSource.contains("acceptDrop draggingInfo: NSDraggingInfo"))
         XCTAssertTrue(bridgeSource.contains("JSONDecoder().decode(PinboardItemDragPayload.self"))
         XCTAssertTrue(source.contains("store.pinItems(ids, to: pinboardID)"))
@@ -3314,13 +3376,13 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(source.contains("openSettings()"))
         XCTAssertTrue(source.contains("NSApp.activate(ignoringOtherApps: true)"))
         XCTAssertFalse(source.contains("NSApp.setActivationPolicy(.regular)"))
-        XCTAssertTrue(source.contains("ShelfToolbarCircleIcon(systemName: \"gearshape\")"))
+        XCTAssertTrue(source.contains("Label(\"label.more_actions\", systemImage: \"ellipsis\")"))
         XCTAssertTrue(source.contains("ClipboardPanelFiltersMenu(store: store)"))
         XCTAssertTrue(filtersSource.contains("Label(\"label.filters\", systemImage: \"line.3.horizontal.decrease\")"))
         XCTAssertTrue(filtersSource.contains("Button(\"action.clear_filters\")"))
         XCTAssertTrue(filtersSource.contains(".disabled(!store.hasActiveFilters)"))
-        XCTAssertFalse(source.contains("store.toggleCapturePaused()"))
-        XCTAssertFalse(source.contains("store.undoLastDeletion()"))
+        XCTAssertTrue(source.contains("store.toggleCapturePaused()"))
+        XCTAssertTrue(source.contains("store.undoLastDeletion()"))
         XCTAssertTrue(source.contains("localized(\"label.clipboard\")"))
         XCTAssertFalse(source.contains("localized(\"action.paste_stack\")"))
         XCTAssertTrue(source.contains("case .smart(let category):"))
@@ -3334,7 +3396,9 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertFalse(source.contains("label.new_text_item"))
         XCTAssertFalse(source.contains("label.today"))
         XCTAssertFalse(source.contains("label.filters"))
-        XCTAssertFalse(source.contains("action.reload_clipboard_history"))
+        XCTAssertTrue(source.contains("action.reload_clipboard_history"))
+        XCTAssertTrue(source.contains("pasteBuddyPanelDeleteKey"))
+        XCTAssertTrue(source.contains("deleteSelectedItems()"))
         XCTAssertTrue(source.contains("@Binding var isPinned: Bool"))
         XCTAssertFalse(source.contains("@State private var isPinnedVisual"))
         XCTAssertTrue(source.contains("@State private var pinnedState: Bool?"))
@@ -3409,7 +3473,7 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         let bridgeSource = try sourceFileContents("Sources/PasteBuddy/Views/ClipboardCollectionStrip.swift")
 
         XCTAssertEqual(shelfSource.components(separatedBy: ".scrollIndicators(.never, axes: .horizontal)").count - 1, 1)
-        XCTAssertFalse(sideSource.contains(".scrollIndicators(.never, axes: .horizontal)"))
+        XCTAssertTrue(sideSource.contains(".scrollIndicators(.never, axes: .horizontal)"))
         XCTAssertTrue(bridgeSource.contains("scrollView.hasHorizontalScroller = false"))
         XCTAssertTrue(bridgeSource.contains("scrollView.hasVerticalScroller = false"))
         XCTAssertFalse(shelfSource.contains(".scrollIndicators(.hidden)"))
