@@ -246,7 +246,6 @@ struct ClipboardShelfPanelView: View {
                     setPinned(!effectivePinned)
                 } label: {
                     ShelfToolbarCircleIcon(systemName: effectivePinned ? "pin.fill" : "pin")
-                        .rotationEffect(.degrees(45))
                 }
                 .buttonStyle(.plain)
                 .labelStyle(.iconOnly)

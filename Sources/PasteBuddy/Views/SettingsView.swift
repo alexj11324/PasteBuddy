@@ -1884,10 +1884,12 @@ private struct ShortcutCaptureButton: View {
                 recorder.start(soundEffectsEnabled: soundEffectsEnabled, onCapture: onCapture)
             } label: {
                 Text(recorder.isRecording ? "…" : displayName)
+                    .font(.system(size: 13, weight: .medium, design: .monospaced))
                     .lineLimit(1)
+                    .frame(minWidth: 52)
             }
             .buttonStyle(.bordered)
-            .controlSize(.small)
+            .controlSize(.regular)
             .accessibilityLabel(
                 recorder.isRecording
                     ? NSLocalizedString("state.recording_shortcut", comment: "")
@@ -1901,8 +1903,11 @@ private struct ShortcutCaptureButton: View {
             if let onClear {
                 Button(action: onClear) {
                     Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .semibold))
+                        .frame(width: 18, height: 18)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
                 .foregroundStyle(.secondary)
                 .accessibilityLabel(Text("action.clear_shortcut"))
             }
