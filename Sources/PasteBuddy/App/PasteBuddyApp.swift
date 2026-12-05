@@ -756,6 +756,7 @@ struct PasteBuddyApp: App {
         NSApp.activate(ignoringOtherApps: true)
         guard alert.runModal() == .alertFirstButtonReturn,
               let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") else { return }
+        AccessibilityPermissionService.requestTrustPrompt()
         NSWorkspace.shared.open(url)
     }
 
