@@ -3,7 +3,7 @@ import PasteBuddyCore
 import SwiftUI
 
 private enum ClipboardSidePanelMetrics {
-    static let rowHeight: CGFloat = 68
+    static let rowHeight: CGFloat = 60
     static let thumbnailSize: CGFloat = 34
     static let previewMaxWidth: CGFloat = 640
     static let sourceAppSuggestionWidth: CGFloat = 220
@@ -467,7 +467,7 @@ struct ClipboardSidePanelView: View {
                     selectedIDs: interaction.selectedIDs,
                     primarySelectedID: interaction.primarySelectedID,
                     itemSize: CGSize(width: 324, height: ClipboardSidePanelMetrics.rowHeight),
-                    spacing: 10,
+                    spacing: 6,
                     direction: .vertical,
                     previewedID: interaction.previewedID,
                     previewArrowEdge: .trailing,
@@ -1117,6 +1117,8 @@ private struct ClipboardSidePanelListRow: View {
     let onDelete: () -> Void
     let pinboards: [Pinboard]
 
+    @State private var isHovered = false
+
     var body: some View {
         let formatter = HistoryCardTimestampFormatter(
             now: { timestampReference }
@@ -1139,7 +1141,7 @@ private struct ClipboardSidePanelListRow: View {
             Spacer(minLength: 8)
 
             Text(timestamp.visibleText)
-                .font(.system(size: 11, weight: .medium))
+                .font(.system(size: 11, weight: .regular))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -1163,12 +1165,13 @@ private struct ClipboardSidePanelListRow: View {
         .frame(height: ClipboardSidePanelMetrics.rowHeight)
         .background {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(isSelected ? Color.accentColor.opacity(0.1) : Color.clear)
+                .fill(isSelected ? Color.accentColor.opacity(0.1) : Color.primary.opacity(isHovered ? 0.045 : 0))
         }
         .overlay {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(isSelected ? Color.accentColor.opacity(0.1) : Color.clear, lineWidth: 1)
         }
+        .onHover { isHovered = $0 }
         .contextMenu {
             rowActionMenu
         }
@@ -1244,7 +1247,7 @@ private struct ClipboardSidePanelContentPreview: View {
                     ClipboardSidePanelImagePreview(item: item, imageDataProvider: imageDataProvider)
                 }
                 Text(primaryText)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: 13, weight: .regular))
                     .foregroundStyle(.primary)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1277,7 +1280,7 @@ private struct ClipboardSidePanelImagePreview: View {
     var body: some View {
         let previewSize = ClipboardImageCache.fittedDisplaySize(
             for: ClipboardImageCache.imageSize(for: item),
-            within: CGSize(width: 58, height: 44)
+            within: CGSize(width: 58, height: 40)
         )
 
         ClipboardImageThumbnailView(
