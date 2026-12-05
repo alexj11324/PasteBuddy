@@ -217,19 +217,14 @@ struct ClipboardSidePanelView: View {
         .padding(.leading, 12)
         .padding(.trailing, hasSearchText ? 8 : 12)
         .frame(height: 36)
-        .background {
-            Capsule()
-                .fill(Color(nsColor: .controlBackgroundColor).opacity(0.22))
-                .background(.thinMaterial, in: Capsule())
-        }
-        .overlay {
-            Capsule()
-                .strokeBorder(Color.primary.opacity(isSearchFocused ? 0.28 : 0.16), lineWidth: 1)
-        }
-        .clipShape(Capsule())
         .contentShape(Capsule())
         .onTapGesture {
             setSearchFocused(true)
+        }
+        .pasteBuddyNativeGlass()
+        .overlay {
+            Capsule()
+                .strokeBorder(Color.primary.opacity(isSearchFocused ? 0.28 : 0.16), lineWidth: 1)
         }
         .background {
             SourceAppSuggestionPanelPresenter(

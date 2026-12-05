@@ -179,7 +179,7 @@ struct SettingsView: View {
             } header: {
                 Text("label.paste_items")
             } footer: {
-                Text("message.direct_paste_to_current_application")
+                Text("message.paste_behavior_help")
             }
 
             Section("label.keep_history") {
@@ -451,7 +451,7 @@ struct SettingsView: View {
                 }
             }
         }
-        .formStyle(.grouped)
+        .pasteBuddySettingsForm()
     }
 
     private var integrationSettings: some View {
@@ -553,7 +553,7 @@ struct SettingsView: View {
                 }
             }
         }
-        .formStyle(.grouped)
+        .pasteBuddySettingsForm()
     }
 
     private var launchAtLoginBinding: Binding<Bool> {
