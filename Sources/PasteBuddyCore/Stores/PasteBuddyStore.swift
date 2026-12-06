@@ -1508,6 +1508,34 @@ public final class PasteBuddyStore {
         return storedItem
     }
 
+    @discardableResult
+    public func addManualItem(_ item: ClipboardItem) -> ClipboardItem {
+        var preparedItem = item
+        preparedItem.refreshSearchDocument()
+        if let clipboardRepository {
+            do {
+                try clipboardRepository.upsertItem(preparedItem)
+                repositoryNeedsBootstrap = false
+                repositoryUsesBoundedHistoryCache = true
+                repositoryWriteFailed = false
+            } catch {
+                repositoryWriteFailed = true
+                repositorySyncedDataRevision = nil
+                historyQueryErrorMessage = error.localizedDescription
+                lastErrorMessage = error.localizedDescription
+            }
+        } else {
+            snapshot.items.insert(preparedItem, at: 0)
+            dedupeIndex[Self.deduplicationKey(for: preparedItem)] = preparedItem.id
+        }
+        rememberHistoryItem(preparedItem, moveToFront: true)
+        registerTargetedRepositoryWrite(for: preparedItem.id)
+        selectSingleItem(preparedItem.id)
+        pruneHistory()
+        save()
+        return preparedItem
+    }
+
     private func addCapturedItemToRepository(_ item: ClipboardItem) -> ClipboardItem {
         guard let clipboardRepository else { return item }
         do {

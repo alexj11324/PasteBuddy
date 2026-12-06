@@ -2158,6 +2158,30 @@ final class PasteBuddyStoreTests: XCTestCase {
         XCTAssertEqual(Set(store.snapshot.items.map(\.title)), ["X", "Y"])
     }
 
+    func testManualTextItemsDoNotDeduplicateIdenticalContent() throws {
+        let harness = try StoreHarness()
+        defer { harness.cleanup() }
+
+        let store = PasteBuddyStore(diskStore: harness.snapshotStore)
+        let first = store.addManualItem(ClipboardItem(
+            sourceAppName: "PasteBuddy",
+            deviceName: "iPhone",
+            contentType: .text,
+            title: "X",
+            payload: ClipboardPayload(text: "X")
+        ))
+        let second = store.addManualItem(ClipboardItem(
+            sourceAppName: "PasteBuddy",
+            deviceName: "iPhone",
+            contentType: .text,
+            title: "X",
+            payload: ClipboardPayload(text: "X")
+        ))
+
+        XCTAssertNotEqual(first.id, second.id)
+        XCTAssertEqual(store.snapshot.items.count, 2)
+    }
+
     func testEditTextItemUpdatesPayloadAndSearchableTextWithoutChangingTitle() throws {
         let harness = try StoreHarness()
         defer { harness.cleanup() }

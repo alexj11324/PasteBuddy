@@ -409,29 +409,21 @@ public struct MobileClipboardBrowserView: View {
     }
 
     private func addCurrentClipboard() {
-        Task { @MainActor in
-            await store.flushPendingSave()
-            await store.loadAsync()
-            if let item = MobilePasteboardWriter.currentClipboardItem() {
-                store.addCapturedItem(item)
-            }
+        if let item = MobilePasteboardWriter.currentClipboardItem() {
+            store.addCapturedItem(item)
         }
     }
 
     private func createTextItem(_ text: String) {
-        Task { @MainActor in
-            await store.flushPendingSave()
-            await store.loadAsync()
-            store.selectedScope = .history
-            let item = ClipboardItem(
-                sourceAppName: "PasteBuddy",
-                deviceName: PasteBuddyStore.defaultDeviceName,
-                contentType: .text,
-                title: text.singleLinePreview,
-                payload: ClipboardPayload(text: text)
-            )
-            store.addCapturedItem(item)
-        }
+        store.selectedScope = .history
+        let item = ClipboardItem(
+            sourceAppName: "PasteBuddy",
+            deviceName: PasteBuddyStore.defaultDeviceName,
+            contentType: .text,
+            title: text.singleLinePreview,
+            payload: ClipboardPayload(text: text)
+        )
+        store.addManualItem(item)
     }
 
     private func deleteItem(_ item: ClipboardItem) {
