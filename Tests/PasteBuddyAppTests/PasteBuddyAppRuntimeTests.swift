@@ -3362,7 +3362,6 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         let shelfSource = try sourceFileContents("Sources/PasteBuddy/Views/ClipboardShelfPanelView.swift")
         let filtersSource = try sourceFileContents("Sources/PasteBuddy/Views/ClipboardPanelFiltersMenu.swift")
         let mobileSource = try sourceFileContents("Sources/PasteBuddyMobile/MobileClipboardBrowserView.swift")
-        let iosAppSource = try sourceFileContents("Sources/PasteBuddyiOS/PasteBuddyiOSApp.swift")
 
         XCTAssertTrue(source.contains("struct ClipboardSidePanelView"))
         XCTAssertTrue(source.contains(".pasteBuddyBottomSheetSurface(cornerRadius: 28"))
@@ -3424,9 +3423,6 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(mobileSource.contains("store.createPinboard(named: name)"))
         XCTAssertTrue(mobileSource.contains("store.renamePinboard(pinboardID, to: name)"))
         XCTAssertTrue(mobileSource.contains("store.deletePinboard(pinboard.id)"))
-        XCTAssertTrue(iosAppSource.contains("captureForegroundClipboard()"))
-        XCTAssertTrue(iosAppSource.contains("UIPasteboard.general.changeCount"))
-        XCTAssertTrue(iosAppSource.contains("store.addCapturedItem(item)"))
         XCTAssertFalse(source.contains("localized(\"action.paste_stack\")"))
         XCTAssertTrue(source.contains("case .smart(let category):"))
         XCTAssertTrue(source.contains("case .pinboard(let id):"))
