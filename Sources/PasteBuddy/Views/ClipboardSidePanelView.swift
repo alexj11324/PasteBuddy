@@ -541,6 +541,12 @@ struct ClipboardSidePanelView: View {
                                     )
                                 }
                             },
+                            onRename: {
+                                renameItem(item)
+                            },
+                            onEdit: {
+                                editTextItem(item)
+                            },
                             onDelete: {
                                 deleteItem(item)
                             },
@@ -1307,6 +1313,8 @@ private struct ClipboardSidePanelListRow: View {
     let onPin: (UUID) -> Void
     let onUnpin: (UUID) -> Void
     let onScreenPin: () -> Void
+    let onRename: () -> Void
+    let onEdit: () -> Void
     let onDelete: () -> Void
     let pinboards: [Pinboard]
 
@@ -1394,6 +1402,15 @@ private struct ClipboardSidePanelListRow: View {
         if let url = item.openableURL {
             Button("action.open") {
                 NSWorkspace.shared.open(url)
+            }
+        }
+        Divider()
+        Button("action.rename") {
+            onRename()
+        }
+        if item.contentType == .text {
+            Button("action.edit") {
+                onEdit()
             }
         }
         Divider()

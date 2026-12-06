@@ -820,6 +820,12 @@ struct ClipboardShelfPanelView: View {
                             )
                         }
                     },
+                    onRename: {
+                        renameItem(item)
+                    },
+                    onEdit: {
+                        editTextItem(item)
+                    },
                     onDelete: {
                         deleteItem(item)
                     }
@@ -1587,6 +1593,8 @@ private struct ClipboardShelfCard: View {
     let onPin: (UUID) -> Void
     let onUnpin: (UUID) -> Void
     let onScreenPin: () -> Void
+    let onRename: () -> Void
+    let onEdit: () -> Void
     let onDelete: () -> Void
 
     var body: some View {
@@ -1638,6 +1646,15 @@ private struct ClipboardShelfCard: View {
             if let url = item.openableURL {
                 Button("action.open") {
                     NSWorkspace.shared.open(url)
+                }
+            }
+            Divider()
+            Button("action.rename") {
+                onRename()
+            }
+            if item.contentType == .text {
+                Button("action.edit") {
+                    onEdit()
                 }
             }
             Divider()
