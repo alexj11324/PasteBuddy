@@ -228,6 +228,14 @@ public struct MobileClipboardBrowserView: View {
                         Label("label.filters", systemImage: "line.3.horizontal.decrease.circle")
                     }
 
+                    Button {
+                        if let item = MobilePasteboardWriter.currentClipboardItem() {
+                            store.addCapturedItem(item)
+                        }
+                    } label: {
+                        Label("action.add_current_clipboard", systemImage: "plus.rectangle.on.rectangle")
+                    }
+
                     if let selectedItem {
                         Button {
                             previewRoute = MobilePreviewRoute(id: selectedItem.id)

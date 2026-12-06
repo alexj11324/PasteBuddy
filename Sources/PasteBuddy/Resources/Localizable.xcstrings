@@ -8223,6 +8223,22 @@
         }
       }
     },
+    "action.add_current_clipboard": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Current Clipboard"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加当前剪贴板"
+          }
+        }
+      }
+    },
     "action.copy": {
       "localizations": {
         "en": {

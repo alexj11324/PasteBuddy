@@ -19,7 +19,7 @@ public enum MobilePasteboardWriter {
                 payload: ClipboardPayload(text: urlString, urlString: urlString)
             )
         }
-        if let text = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+        if let text = UIPasteboard.general.string,
            !text.isEmpty {
             if let urlString = ClipboardPayload.normalizedWebURLString(text) {
                 return ClipboardItem(
