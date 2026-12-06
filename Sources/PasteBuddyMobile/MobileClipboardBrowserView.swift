@@ -955,11 +955,26 @@ private struct MobileClipboardTimelineGrid: View {
     let onUnpin: (ClipboardItem, UUID) -> Void
     let onDelete: (ClipboardItem) -> Void
 
+    private let orderedGridColumns = [
+        GridItem(.flexible(), spacing: 14),
+        GridItem(.flexible(), spacing: 14)
+    ]
+
     var body: some View {
         ScrollView {
-            HStack(alignment: .top, spacing: 14) {
-                masonryColumn(items: columnItems(even: true))
-                masonryColumn(items: columnItems(even: false))
+            Group {
+                if selectedScope == .pasteStack {
+                    LazyVGrid(columns: orderedGridColumns, spacing: 10) {
+                        ForEach(items) { item in
+                            timelineCard(item)
+                        }
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 14) {
+                        masonryColumn(items: columnItems(even: true))
+                        masonryColumn(items: columnItems(even: false))
+                    }
+                }
             }
             .padding(.horizontal, 20)
             .padding(.top, 6)
