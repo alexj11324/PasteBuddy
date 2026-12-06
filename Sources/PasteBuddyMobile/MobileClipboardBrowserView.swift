@@ -388,9 +388,14 @@ public struct MobileClipboardBrowserView: View {
                 }
             ) { name, colorHex in
                 if let pinboardID = route.pinboardID {
-                    store.renamePinboard(pinboardID, to: name)
-                    store.updatePinboardColor(pinboardID, to: colorHex)
-                } else {
+                    store.load()
+                    if let name {
+                        store.renamePinboard(pinboardID, to: name)
+                    }
+                    if let colorHex {
+                        store.updatePinboardColor(pinboardID, to: colorHex)
+                    }
+                } else if let name, let colorHex {
                     _ = store.createPinboard(named: name, colorHex: colorHex)
                 }
             }
@@ -618,7 +623,7 @@ private struct MobilePinboardEditorRoute: Identifiable {
 
 private struct MobilePinboardEditorView: View {
     let pinboard: Pinboard?
-    let onSave: (String, String) -> Void
+    let onSave: (String?, String?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
     @State private var colorHex: String
@@ -634,7 +639,7 @@ private struct MobilePinboardEditorView: View {
         (hex: "#8E8E93", labelKey: "label.color_gray")
     ]
 
-    init(pinboard: Pinboard?, onSave: @escaping (String, String) -> Void) {
+    init(pinboard: Pinboard?, onSave: @escaping (String?, String?) -> Void) {
         self.pinboard = pinboard
         self.onSave = onSave
         _name = State(initialValue: pinboard?.name ?? "")
@@ -677,7 +682,9 @@ private struct MobilePinboardEditorView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("action.save") {
-                        onSave(name, colorHex)
+                        let editedName = pinboard == nil || name != pinboard?.name ? name : nil
+                        let editedColorHex = pinboard == nil || colorHex != pinboard?.colorHex ? colorHex : nil
+                        onSave(editedName, editedColorHex)
                         dismiss()
                     }
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
