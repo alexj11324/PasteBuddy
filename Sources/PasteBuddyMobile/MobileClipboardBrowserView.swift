@@ -95,7 +95,7 @@ public struct MobileClipboardBrowserView: View {
                 if usesCompactTimeline {
                     compactSelectionHeader
                 }
-                if !usesCompactTimeline || isSearchPresented || !store.searchQuery.isEmpty {
+                if !usesCompactTimeline || isSearchPresented || !store.searchQuery.isEmpty || store.hasActiveFilters {
                     MobileCompactSearchBar(
                         query: $store.searchQuery,
                         isPresented: $isSearchPresented,
@@ -1171,7 +1171,7 @@ private struct MobileCompactSearchBar: View {
                 }
                 .accessibilityLabel("action.clear_search")
             }
-            if showsCancel {
+            if showsCancel && filterSummaries.isEmpty {
                 Button("action.cancel") {
                     query = ""
                     isPresented = false
