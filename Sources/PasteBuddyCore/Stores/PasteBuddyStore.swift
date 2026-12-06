@@ -1671,6 +1671,7 @@ public final class PasteBuddyStore {
             load()
         }
         guard var currentItem = self.item(withID: item.id),
+              currentItem.payload.presentationURLString == urlString,
               !currentItem.payload.hasImageAsset else {
             return
         }
@@ -3281,11 +3282,18 @@ public final class PasteBuddyStore {
         guard var item = item(withID: itemID) else { return }
         guard item.contentType == .text else { return }
         guard item.payload.text != text else { return }
+        let previousURLStrings = item.payload.allURLStrings
         item.payload.text = text
         item.payload.htmlString = nil
         item.payload.rtfData = nil
         item.payload.rtfAssetID = nil
         item.payload.rtfByteCount = nil
+        if previousURLStrings != item.payload.allURLStrings {
+            item.payload.imageData = nil
+            item.payload.imageAssetID = nil
+            item.payload.imageByteCount = nil
+            completedLinkPreviewMetadataRequests.remove(itemID)
+        }
         item.updatedAt = Date()
         item.refreshSearchDocument()
         guard persistHistoryItem(item) else { return }

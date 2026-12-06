@@ -4538,6 +4538,58 @@ final class PasteBuddyStoreTests: XCTestCase {
         XCTAssertEqual(store.snapshot.items.first { $0.id == link.id }?.title, "My important reference")
     }
 
+    func testEditingLinkTextClearsStaleThumbnail() throws {
+        let harness = try StoreHarness()
+        defer { harness.cleanup() }
+
+        let store = PasteBuddyStore(diskStore: harness.snapshotStore)
+        var payload = ClipboardPayload(text: "https://example.com/old")
+        payload.imageData = Data([0xAA, 0xBB])
+        payload.imageByteCount = 2
+        let link = store.addCapturedItem(ClipboardItem(
+            sourceAppName: "Terminal",
+            deviceName: "Test Mac",
+            contentType: .text,
+            title: "example.com",
+            payload: payload
+        ))
+
+        store.updateTextItem(link.id, to: "https://example.com/new")
+
+        let edited = try XCTUnwrap(store.snapshot.items.first { $0.id == link.id })
+        XCTAssertNil(edited.payload.imageData)
+        XCTAssertNil(edited.payload.imageAssetID)
+        XCTAssertNil(edited.payload.imageByteCount)
+    }
+
+    func testInFlightLinkPreviewDoesNotApplyAfterURLEdit() async throws {
+        let harness = try StoreHarness()
+        defer { harness.cleanup() }
+
+        let store = PasteBuddyStore(diskStore: harness.snapshotStore)
+        ClipboardLinkMetadataFetcher.fetchOverrideForTesting = { _ in
+            try? await Task.sleep(for: .milliseconds(30))
+            return ClipboardLinkPreviewMetadata(title: "Old Title", imageData: Data([0xAA]))
+        }
+        defer { ClipboardLinkMetadataFetcher.fetchOverrideForTesting = nil }
+
+        let link = store.addCapturedItem(ClipboardItem(
+            sourceAppName: "Terminal",
+            deviceName: "Test Mac",
+            contentType: .text,
+            title: "example.com",
+            payload: ClipboardPayload(text: "https://example.com/old")
+        ))
+        let enrichment = Task { await store.enrichLinkPreviewMetadataIfNeeded(for: link) }
+        try await Task.sleep(for: .milliseconds(5))
+        store.updateTextItem(link.id, to: "https://example.com/new")
+        await enrichment.value
+
+        let edited = try XCTUnwrap(store.snapshot.items.first { $0.id == link.id })
+        XCTAssertFalse(edited.payload.hasImageAsset)
+        XCTAssertNotEqual(edited.title, "Old Title")
+    }
+
     func testDisablingLinkPreviewsRejectsAnInFlightMetadataResult() async throws {
         let harness = try StoreHarness()
         defer { harness.cleanup() }
