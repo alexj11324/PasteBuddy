@@ -11,4 +11,4 @@ commands_restrictions:
     conditions:
       - or:
           - sender-permission >= write
-          - sender = "devin-ai-integration[bot]"
+          - sender = devin-ai-integration[bot]
