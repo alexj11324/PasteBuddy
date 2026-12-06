@@ -416,6 +416,7 @@ public struct MobileClipboardBrowserView: View {
     }
 
     private func createTextItem(_ text: String) {
+        store.load()
         store.selectedScope = .history
         let item = ClipboardItem(
             sourceAppName: "PasteBuddy",
