@@ -506,7 +506,8 @@ public struct MobileClipboardBrowserView: View {
     }
 
     private func pinBatchSelection(to pinboardID: UUID) {
-        store.pinItems(Array(batchSelectedItemIDs), to: pinboardID)
+        let orderedItemIDs = store.filteredItems.map(\.id).filter(batchSelectedItemIDs.contains)
+        store.pinItems(orderedItemIDs, to: pinboardID)
         batchSelectedItemIDs.removeAll()
         isSelectingItems = false
     }
