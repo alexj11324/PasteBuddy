@@ -14,6 +14,7 @@ public struct MobileClipboardBrowserView: View {
     @State private var renameRoute: MobileItemActionRoute?
     @State private var editRoute: MobileItemActionRoute?
     @State private var showsUndoDeleteBanner = false
+    @State private var pinboardEditorRoute: MobilePinboardEditorRoute?
 
     public init(store: PasteBuddyStore, irohSync: IrohClipboardSyncService? = nil) {
         self.store = store
@@ -31,8 +32,27 @@ public struct MobileClipboardBrowserView: View {
                 }
 
                 Section("label.pinboards") {
-                    ForEach(store.snapshot.pinboards) { pinboard in
+                    ForEach(store.userPinboards) { pinboard in
                         pinboardLabel(pinboard)
+                            .contextMenu {
+                                Button {
+                                    pinboardEditorRoute = MobilePinboardEditorRoute(id: UUID(), pinboardID: pinboard.id)
+                                } label: {
+                                    Label("action.rename", systemImage: "pencil")
+                                }
+
+                                Button(role: .destructive) {
+                                    store.deletePinboard(pinboard.id)
+                                } label: {
+                                    Label("action.delete", systemImage: "trash")
+                                }
+                            }
+                    }
+
+                    Button {
+                        pinboardEditorRoute = MobilePinboardEditorRoute(id: UUID(), pinboardID: nil)
+                    } label: {
+                        Label("label.new_pinboard", systemImage: "plus")
                     }
                 }
 
@@ -249,6 +269,19 @@ public struct MobileClipboardBrowserView: View {
                 }
             }
         }
+        .sheet(item: $pinboardEditorRoute) { route in
+            MobilePinboardEditorView(
+                pinboard: route.pinboardID.flatMap { id in
+                    store.userPinboards.first { $0.id == id }
+                }
+            ) { name in
+                if let pinboardID = route.pinboardID {
+                    store.renamePinboard(pinboardID, to: name)
+                } else {
+                    _ = store.createPinboard(named: name)
+                }
+            }
+        }
         .mobilePreviewPresentation(previewRoute: $previewRoute, itemProvider: clipboardItem)
     }
 
@@ -322,6 +355,45 @@ private struct MobilePreviewRoute: Identifiable {
 
 private struct MobileItemActionRoute: Identifiable {
     let id: UUID
+}
+
+private struct MobilePinboardEditorRoute: Identifiable {
+    let id: UUID
+    let pinboardID: UUID?
+}
+
+private struct MobilePinboardEditorView: View {
+    let pinboard: Pinboard?
+    let onSave: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String
+
+    init(pinboard: Pinboard?, onSave: @escaping (String) -> Void) {
+        self.pinboard = pinboard
+        self.onSave = onSave
+        _name = State(initialValue: pinboard?.name ?? "")
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("label.name", text: $name)
+            }
+            .navigationTitle(pinboard == nil ? "label.new_pinboard" : "action.rename")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("action.cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("action.save") {
+                        onSave(name)
+                        dismiss()
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+    }
 }
 
 private struct MobileRenameItemView: View {
