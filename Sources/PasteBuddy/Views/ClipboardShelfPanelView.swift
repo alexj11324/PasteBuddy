@@ -1217,6 +1217,48 @@ struct ClipboardShelfPanelView: View {
         return true
     }
 
+    private var activeSelectedItem: ClipboardItem? {
+        guard let selectedID = shelfInteraction.primarySelectedID else { return nil }
+        return selectedItemsInDisplayOrder.first(where: { $0.id == selectedID }) ?? store.item(withID: selectedID)
+    }
+
+    private func renameActiveItem() {
+        guard let item = activeSelectedItem else { return }
+        renameItem(item)
+    }
+
+    private func renameItem(_ item: ClipboardItem) {
+        guard let title = ClipboardItemTextPrompt.renameItem(currentTitle: item.title) else { return }
+        store.renameItem(item.id, to: title)
+    }
+
+    @discardableResult
+    private func editActiveTextItem() -> Bool {
+        guard let item = activeSelectedItem, item.contentType == .text else { return false }
+        editTextItem(item)
+        return true
+    }
+
+    private func editTextItem(_ item: ClipboardItem) {
+        guard item.contentType == .text,
+              let text = ClipboardItemTextPrompt.editTextItem(currentText: item.payload.text ?? "") else { return }
+        store.updateTextItem(item.id, to: text)
+    }
+
+    private func createTextItem() {
+        guard let text = ClipboardItemTextPrompt.newTextItem() else { return }
+        store.selectedScope = .history
+        shelfScope = .history
+        let item = ClipboardItem(
+            sourceAppName: "PasteBuddy",
+            deviceName: PasteBuddyStore.defaultDeviceName,
+            contentType: .text,
+            title: text.singleLinePreview,
+            payload: ClipboardPayload(text: text)
+        )
+        store.addCapturedItem(item)
+    }
+
     private func handleShelfKeyPress(_ keyPress: KeyPress, allowsPreview: Bool) -> KeyPress.Result {
         let modifiers = keyPress.modifiers
 
@@ -1245,6 +1287,16 @@ struct ClipboardShelfPanelView: View {
                 if openSelectedItem() {
                     return .handled
                 }
+            case "r":
+                renameActiveItem()
+                return .handled
+            case "e":
+                if editActiveTextItem() {
+                    return .handled
+                }
+            case "n":
+                createTextItem()
+                return .handled
             default:
                 break
             }
