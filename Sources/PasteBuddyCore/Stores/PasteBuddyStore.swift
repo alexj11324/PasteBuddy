@@ -1676,7 +1676,9 @@ public final class PasteBuddyStore {
         }
 
         var didChange = false
-        if let title = metadata.title, currentItem.title != title {
+        if let title = metadata.title,
+           currentItem.title != title,
+           Self.isAutomaticallyGeneratedLinkTitle(currentItem.title, urlString: urlString) {
             currentItem.title = title
             didChange = true
         }
@@ -1696,6 +1698,28 @@ public final class PasteBuddyStore {
         if didAdoptImage {
             onLinkPreviewMetadataEnriched?(currentItem)
         }
+    }
+
+    private static func isAutomaticallyGeneratedLinkTitle(_ title: String, urlString: String) -> Bool {
+        let current = normalizedLinkTitleKey(title)
+        if current.isEmpty { return true }
+        let fullURL = normalizedLinkTitleKey(urlString)
+        let host = URL(string: urlString)?.host(percentEncoded: false).map(normalizedLinkTitleKey) ?? ""
+        return current == fullURL || current == host
+    }
+
+    private static func normalizedLinkTitleKey(_ value: String) -> String {
+        var result = value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if let schemeRange = result.range(of: #"^https?://"#, options: .regularExpression) {
+            result.removeSubrange(schemeRange)
+        }
+        if result.hasPrefix("www.") {
+            result.removeFirst(4)
+        }
+        while result.hasSuffix("/") {
+            result.removeLast()
+        }
+        return result
     }
 
     @discardableResult

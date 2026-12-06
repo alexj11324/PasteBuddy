@@ -4514,6 +4514,30 @@ final class PasteBuddyStoreTests: XCTestCase {
         XCTAssertEqual(store.dataRevision, enrichedRevision, "Repeated rendering must not rewrite unchanged metadata")
     }
 
+    func testEnrichLinkPreviewDoesNotOverwriteUserRenamedTitle() async throws {
+        let harness = try StoreHarness()
+        defer { harness.cleanup() }
+
+        let store = PasteBuddyStore(diskStore: harness.snapshotStore)
+        ClipboardLinkMetadataFetcher.fetchOverrideForTesting = { _ in
+            ClipboardLinkPreviewMetadata(title: "Example Domain", imageData: nil)
+        }
+        defer { ClipboardLinkMetadataFetcher.fetchOverrideForTesting = nil }
+
+        let link = store.addCapturedItem(ClipboardItem(
+            sourceAppName: "Terminal",
+            deviceName: "Test Mac",
+            contentType: .url,
+            title: "example.com",
+            payload: ClipboardPayload(urlString: "https://example.com/renamed")
+        ))
+        store.renameItem(link.id, to: "My important reference")
+
+        await store.enrichLinkPreviewMetadataIfNeeded(for: link)
+
+        XCTAssertEqual(store.snapshot.items.first { $0.id == link.id }?.title, "My important reference")
+    }
+
     func testDisablingLinkPreviewsRejectsAnInFlightMetadataResult() async throws {
         let harness = try StoreHarness()
         defer { harness.cleanup() }
