@@ -3449,6 +3449,7 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(mobileSource.contains("store.updateTextItem(item.id, to: text)"))
         XCTAssertTrue(mobileSource.contains("store.undoLastDeletion()"))
         XCTAssertTrue(mobileSource.contains("label.new_pinboard"))
+        XCTAssertTrue(mobileSource.contains("pinboardEditorRoute = MobilePinboardEditorRoute(id: UUID(), pinboardID: nil)"))
         XCTAssertTrue(mobileSource.contains("store.createPinboard(named: name, colorHex: colorHex)"))
         XCTAssertTrue(mobileSource.contains("store.updatePinboardColor(pinboardID, to: colorHex)"))
         XCTAssertTrue(mobileSource.contains("colorPalette"))

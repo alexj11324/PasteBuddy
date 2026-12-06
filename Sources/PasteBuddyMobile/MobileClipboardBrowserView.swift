@@ -460,6 +460,12 @@ public struct MobileClipboardBrowserView: View {
                         }
                     }
                 }
+                Divider()
+                Button {
+                    pinboardEditorRoute = MobilePinboardEditorRoute(id: UUID(), pinboardID: nil)
+                } label: {
+                    Label("label.new_pinboard", systemImage: "plus")
+                }
             } label: {
                 HStack(spacing: 7) {
                     if let selectedPinboard {
