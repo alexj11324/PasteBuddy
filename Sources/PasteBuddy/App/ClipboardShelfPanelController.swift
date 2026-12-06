@@ -4,6 +4,14 @@ import PasteBuddyCore
 import QuartzCore
 import SwiftUI
 
+extension View {
+    func onPasteBuddyOpenSettingsCommand(perform action: @escaping () -> Void) -> some View {
+        onReceive(NotificationCenter.default.publisher(for: .pasteBuddyPanelOpenSettings)) { _ in
+            action()
+        }
+    }
+}
+
 extension Notification.Name {
     static let pasteBuddyCopyPanelSelection = Notification.Name("PasteBuddyCopyPanelSelection")
     static let pasteBuddyPastePanelSelection = Notification.Name("PasteBuddyPastePanelSelection")
@@ -14,6 +22,7 @@ extension Notification.Name {
     static let pasteBuddyPanelPointerDidEnd = Notification.Name("PasteBuddyPanelPointerDidEnd")
     static let pasteBuddyPinboardDragDidStart = Notification.Name("PasteBuddyPinboardDragDidStart")
     static let pasteBuddyPanelQuickPaste = Notification.Name("PasteBuddyPanelQuickPaste")
+    static let pasteBuddyPanelOpenSettings = Notification.Name("PasteBuddyPanelOpenSettings")
 }
 
 @MainActor
@@ -664,6 +673,13 @@ final class ClipboardShelfPanelController: NSObject {
             }
             guard let panel, panel.isVisible, event.window === panel else {
                 return event
+            }
+            let keyModifiers = event.modifierFlags
+                .intersection(.deviceIndependentFlagsMask)
+                .subtracting([.capsLock, .function, .numericPad])
+            if event.charactersIgnoringModifiers == ",", keyModifiers == .command {
+                NotificationCenter.default.post(name: .pasteBuddyPanelOpenSettings, object: nil)
+                return nil
             }
             if let command = ClipboardPanelArrowKeyCommand.resolve(
                       keyCode: event.keyCode,

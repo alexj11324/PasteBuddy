@@ -169,6 +169,7 @@ struct ClipboardShelfPanelView: View {
         .background(Color.clear)
         .onAppear {
             shelfScope = store.selectedScope
+            clearContentTypeFilterIfNeeded(for: shelfScope)
             refreshShelfItems()
             isSearchRailPresented = true
             Task { @MainActor in
@@ -242,6 +243,7 @@ struct ClipboardShelfPanelView: View {
                 undoLastDeletion()
                 request.markHandled()
             }
+            .onPasteBuddyOpenSettingsCommand(perform: openSettingsFromPanel)
             .onReceive(NotificationCenter.default.publisher(for: .pasteBuddyPanelQuickPaste)) { notification in
                 guard let request = notification.object as? ClipboardPanelQuickPasteRequest,
                       ClipboardPanelHistoryAvailability.allowsActions(
@@ -334,13 +336,11 @@ struct ClipboardShelfPanelView: View {
                     Divider()
 
                     Button {
-                        store.clearRequestedSettingsDestination()
-                        onDismissImmediately()
-                        openSettings()
-                        NSApp.activate(ignoringOtherApps: true)
+                        openSettingsFromPanel()
                     } label: {
                         Label("action.open_settings", systemImage: "gearshape")
                     }
+                    .keyboardShortcut(",", modifiers: [.command])
                 } label: {
                     ShelfToolbarCircleIcon(systemName: "ellipsis")
                 }
@@ -476,7 +476,22 @@ struct ClipboardShelfPanelView: View {
 
     private var visibleActiveFilterSummaries: [ClipboardFilterDescriptor] {
         store.activeFilterSummaries.filter { descriptor in
-            !(descriptor.kind == .sourceApp && store.sourceAppFilter != nil)
+            if descriptor.kind == .sourceApp, store.sourceAppFilter != nil {
+                return false
+            }
+            if descriptor.kind == .contentType,
+               let selectedSmartCategory,
+               descriptor.value == selectedSmartCategory.matchedContentType.rawValue {
+                return false
+            }
+            return true
+        }
+    }
+
+    private var selectedSmartCategory: SmartPinboardCategory? {
+        guard case .pinboard(let pinboardID) = shelfScope else { return nil }
+        return SmartPinboardCategory.allCases.first {
+            store.smartPinboard(for: $0)?.id == pinboardID
         }
     }
 
@@ -509,7 +524,7 @@ struct ClipboardShelfPanelView: View {
         case .history:
             return ClipboardCollectionStripItem(
                 id: collection,
-                title: localized("label.clipboard"),
+                title: localized("label.all"),
                 isSelected: shelfScope == .history,
                 onDropPayloads: { dropItems($0, into: .history) },
                 canMoveLeft: canMoveLeft,
@@ -554,6 +569,13 @@ struct ClipboardShelfPanelView: View {
         guard let name = NewPinboardNamePrompt.run() else { return }
         let pinboard = store.createPinboard(named: name)
         setScope(.pinboard(pinboard.id))
+    }
+
+    private func openSettingsFromPanel() {
+        store.clearRequestedSettingsDestination()
+        onDismissImmediately()
+        openSettings()
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     private var selectedCount: Int {
@@ -908,7 +930,16 @@ struct ClipboardShelfPanelView: View {
     private func setScope(_ scope: PasteScope) {
         guard shelfScope != scope else { return }
         dismissPreparedPreview()
+        clearContentTypeFilterIfNeeded(for: scope)
         shelfScope = scope
+    }
+
+    private func clearContentTypeFilterIfNeeded(for scope: PasteScope) {
+        guard case .pinboard(let pinboardID) = scope,
+              SmartPinboardCategory.allCases.contains(where: {
+                  store.smartPinboard(for: $0)?.id == pinboardID
+              }) else { return }
+        store.contentTypeFilter = nil
     }
 
     private func cyclePinboard(_ direction: PinboardCycleDirection) {
@@ -917,8 +948,7 @@ struct ClipboardShelfPanelView: View {
             pinboardIDs: store.userPinboards.map(\.id),
             direction: direction
         ) else { return }
-        dismissPreparedPreview()
-        shelfScope = destination
+        setScope(destination)
     }
 
     private func isSmartCategorySelected(_ category: SmartPinboardCategory) -> Bool {

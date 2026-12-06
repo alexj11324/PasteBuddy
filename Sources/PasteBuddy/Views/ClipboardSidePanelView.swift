@@ -66,6 +66,7 @@ struct ClipboardSidePanelView: View {
         .background(Color.clear)
         .onAppear {
             sideScope = store.selectedScope
+            clearContentTypeFilterIfNeeded(for: sideScope)
             refreshSideItems()
             Task { @MainActor in
                 await Task.yield()
@@ -127,6 +128,7 @@ struct ClipboardSidePanelView: View {
             undoLastDeletion()
             request.markHandled()
         }
+        .onPasteBuddyOpenSettingsCommand(perform: openSettingsFromPanel)
         .onReceive(NotificationCenter.default.publisher(for: .pasteBuddyPanelQuickPaste)) { notification in
             guard let request = notification.object as? ClipboardPanelQuickPasteRequest,
                   ClipboardPanelHistoryAvailability.allowsActions(
@@ -213,13 +215,11 @@ struct ClipboardSidePanelView: View {
                     Divider()
 
                     Button {
-                        store.clearRequestedSettingsDestination()
-                        onDismissImmediately()
-                        openSettings()
-                        NSApp.activate(ignoringOtherApps: true)
+                        openSettingsFromPanel()
                     } label: {
                         Label("action.open_settings", systemImage: "gearshape")
                     }
+                    .keyboardShortcut(",", modifiers: [.command])
                 } label: {
                     Label("label.more_actions", systemImage: "ellipsis")
                 }
@@ -321,7 +321,22 @@ struct ClipboardSidePanelView: View {
 
     private var visibleActiveFilterSummaries: [ClipboardFilterDescriptor] {
         store.activeFilterSummaries.filter { descriptor in
-            !(descriptor.kind == .sourceApp && store.sourceAppFilter != nil)
+            if descriptor.kind == .sourceApp, store.sourceAppFilter != nil {
+                return false
+            }
+            if descriptor.kind == .contentType,
+               let selectedSmartCategory,
+               descriptor.value == selectedSmartCategory.matchedContentType.rawValue {
+                return false
+            }
+            return true
+        }
+    }
+
+    private var selectedSmartCategory: SmartPinboardCategory? {
+        guard case .pinboard(let pinboardID) = sideScope else { return nil }
+        return SmartPinboardCategory.allCases.first {
+            store.smartPinboard(for: $0)?.id == pinboardID
         }
     }
 
@@ -409,7 +424,7 @@ struct ClipboardSidePanelView: View {
         case .history:
             return ClipboardCollectionStripItem(
                 id: collection,
-                title: localized("label.clipboard"),
+                title: localized("label.all"),
                 isSelected: sideScope == .history,
                 onDropPayloads: { dropItems($0, into: .history) },
                 canMoveLeft: canMoveLeft,
@@ -454,6 +469,13 @@ struct ClipboardSidePanelView: View {
         guard let name = NewPinboardNamePrompt.run() else { return }
         let pinboard = store.createPinboard(named: name)
         setSideScope(.pinboard(pinboard.id))
+    }
+
+    private func openSettingsFromPanel() {
+        store.clearRequestedSettingsDestination()
+        onDismissImmediately()
+        openSettings()
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     private var itemList: some View {
@@ -774,8 +796,17 @@ struct ClipboardSidePanelView: View {
     private func setSideScope(_ scope: PasteScope) {
         if sideScope != scope {
             dismissPreparedPreview()
+            clearContentTypeFilterIfNeeded(for: scope)
             sideScope = scope
         }
+    }
+
+    private func clearContentTypeFilterIfNeeded(for scope: PasteScope) {
+        guard case .pinboard(let pinboardID) = scope,
+              SmartPinboardCategory.allCases.contains(where: {
+                  store.smartPinboard(for: $0)?.id == pinboardID
+              }) else { return }
+        store.contentTypeFilter = nil
     }
 
     private func cyclePinboard(_ direction: PinboardCycleDirection) {
@@ -784,8 +815,7 @@ struct ClipboardSidePanelView: View {
             pinboardIDs: store.userPinboards.map(\.id),
             direction: direction
         ) else { return }
-        dismissPreparedPreview()
-        sideScope = destination
+        setSideScope(destination)
     }
 
     private func isSmartCategorySelected(_ category: SmartPinboardCategory) -> Bool {
