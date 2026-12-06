@@ -948,7 +948,9 @@ struct ClipboardSidePanelView: View {
     }
 
     private func openSelectedItem() -> Bool {
-        guard let url = selectedItemsInDisplayOrder.first?.openableURL else { return false }
+        guard let selectedID = interaction.primarySelectedID,
+              let item = selectedItemsInDisplayOrder.first(where: { $0.id == selectedID }) ?? store.item(withID: selectedID),
+              let url = item.openableURL else { return false }
         NSWorkspace.shared.open(url)
         return true
     }
