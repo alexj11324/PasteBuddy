@@ -313,6 +313,8 @@ final class LocalizationResourceTests: XCTestCase {
             "action.select",
             "format.clipboard_items_deleted",
             "label.last_7_days",
+            "message.edit_pinboard_name_help",
+            "format.delete_pinboard_confirmation",
             "label.no_pinboards_available",
             "action.unpin_from_current_pinboard",
             "message.click_for_pastebuddy_menu",

@@ -18225,6 +18225,38 @@
         }
       }
     },
+    "message.edit_pinboard_name_help": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename the pinboard or choose a different color."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重命名收藏板或选择其他颜色。"
+          }
+        }
+      }
+    },
+    "format.delete_pinboard_confirmation": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete “%@”? Its items will remain in Clipboard History."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除“%@”？其中的项目仍会保留在剪贴板历史中。"
+          }
+        }
+      }
+    },
     "message.new_pinboard_name_help": {
       "localizations": {
         "en": {
