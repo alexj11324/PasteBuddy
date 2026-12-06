@@ -5,3 +5,10 @@ queue_rules:
     merge_method: squash
     merge_conditions:
       - check-success = verify
+
+commands_restrictions:
+  queue:
+    conditions:
+      - or:
+          - sender-permission >= write
+          - sender = "devin-ai-integration[bot]"
