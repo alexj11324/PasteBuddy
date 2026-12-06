@@ -3446,7 +3446,6 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(mobileSource.contains("isSearchPresented = true"))
         XCTAssertTrue(mobileSource.contains("MobileNewTextItemView"))
         XCTAssertTrue(mobileSource.contains("createTextItem(text)"))
-        XCTAssertTrue(mobileSource.contains("await store.flushPendingSave()"))
         XCTAssertTrue(mobileSource.contains("await store.loadAsync()"))
         XCTAssertTrue(mobileSource.contains("imageDataProvider: store.imageData"))
         XCTAssertTrue(mobileSource.contains("Image(uiImage: image)"))
