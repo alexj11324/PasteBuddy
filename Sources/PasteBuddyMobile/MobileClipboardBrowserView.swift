@@ -410,6 +410,7 @@ public struct MobileClipboardBrowserView: View {
 
     private func addCurrentClipboard() {
         Task { @MainActor in
+            await store.flushPendingSave()
             await store.loadAsync()
             if let item = MobilePasteboardWriter.currentClipboardItem() {
                 store.addCapturedItem(item)
@@ -419,6 +420,7 @@ public struct MobileClipboardBrowserView: View {
 
     private func createTextItem(_ text: String) {
         Task { @MainActor in
+            await store.flushPendingSave()
             await store.loadAsync()
             store.selectedScope = .history
             let item = ClipboardItem(

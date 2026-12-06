@@ -266,7 +266,7 @@ public final class PasteBuddyStore {
         guard let persistenceActor else { return }
         do {
             let repositoryHasStoredSnapshot = try await repositorySyncActor?.hasStoredSnapshot() == true
-            let pendingItems = snapshot.items.filter { pendingRepositoryItemIDs.contains($0.id) }
+            pendingRepositoryItemIDs.removeAll()
             var recoveredSettingsBehavior = false
             let result: SnapshotPersistenceLoadResult
             if repositoryHasStoredSnapshot, let repositorySyncActor {
@@ -293,9 +293,6 @@ public final class PasteBuddyStore {
                 if !repositorySnapshot.items.isEmpty || loadedSnapshot.items.isEmpty {
                     loadedSnapshot = repositorySnapshot
                 }
-            }
-            for item in pendingItems.reversed() where !loadedSnapshot.items.contains(where: { $0.id == item.id }) {
-                loadedSnapshot.items.insert(item, at: 0)
             }
             snapshot = loadedSnapshot
             let didMigrateSnapshot = snapshot.migrateIfNeeded()
