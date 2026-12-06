@@ -61,6 +61,7 @@ public struct MobileClipboardBrowserView: View {
                             }
                     }
                     .onMove { offsets, destination in
+                        store.load()
                         store.moveUserPinboards(fromOffsets: offsets, toOffset: destination)
                     }
 
