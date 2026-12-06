@@ -359,7 +359,7 @@ public struct MobileClipboardBrowserView: View {
             }
         } detail: {
             if let selectedItem {
-                MobileClipboardItemDetailView(item: selectedItem)
+                MobileClipboardItemDetailView(item: selectedItem, imageDataProvider: store.imageData)
             } else {
                 ContentUnavailableView("label.select_an_item", systemImage: "doc.on.clipboard")
             }
@@ -406,7 +406,11 @@ public struct MobileClipboardBrowserView: View {
                 createTextItem(text)
             }
         }
-        .mobilePreviewPresentation(previewRoute: $previewRoute, itemProvider: clipboardItem)
+        .mobilePreviewPresentation(
+            previewRoute: $previewRoute,
+            itemProvider: clipboardItem,
+            imageDataProvider: store.imageData
+        )
     }
 
     private var usesCompactTimeline: Bool {
@@ -937,12 +941,17 @@ private extension View {
     @ViewBuilder
     func mobilePreviewPresentation(
         previewRoute: Binding<MobilePreviewRoute?>,
-        itemProvider: @escaping (UUID) -> ClipboardItem?
+        itemProvider: @escaping (UUID) -> ClipboardItem?,
+        imageDataProvider: (@MainActor (ClipboardItem) async -> Data?)? = nil
     ) -> some View {
         #if os(iOS)
         fullScreenCover(item: previewRoute) { route in
             if let item = itemProvider(route.id) {
-                MobilePreviewNavigation(item: item, previewRoute: previewRoute)
+                MobilePreviewNavigation(
+                    item: item,
+                    previewRoute: previewRoute,
+                    imageDataProvider: imageDataProvider
+                )
             } else {
                 Color.clear
                     .task { previewRoute.wrappedValue = nil }
@@ -951,7 +960,11 @@ private extension View {
         #else
         sheet(item: previewRoute) { route in
             if let item = itemProvider(route.id) {
-                MobilePreviewNavigation(item: item, previewRoute: previewRoute)
+                MobilePreviewNavigation(
+                    item: item,
+                    previewRoute: previewRoute,
+                    imageDataProvider: imageDataProvider
+                )
             } else {
                 Color.clear
                     .task { previewRoute.wrappedValue = nil }
@@ -964,10 +977,15 @@ private extension View {
 private struct MobilePreviewNavigation: View {
     let item: ClipboardItem
     @Binding var previewRoute: MobilePreviewRoute?
+    let imageDataProvider: (@MainActor (ClipboardItem) async -> Data?)?
 
     var body: some View {
         NavigationStack {
-            MobileClipboardItemDetailView(item: item, isFullScreen: true)
+            MobileClipboardItemDetailView(
+                item: item,
+                isFullScreen: true,
+                imageDataProvider: imageDataProvider
+            )
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("action.done") {
@@ -1121,7 +1139,7 @@ private struct MobileClipboardTimelineGrid: View {
     @ViewBuilder
     private func timelineCard(_ item: ClipboardItem) -> some View {
         NavigationLink {
-            MobileClipboardItemDetailView(item: item)
+            MobileClipboardItemDetailView(item: item, imageDataProvider: imageDataProvider)
         } label: {
             MobileClipboardTimelineCard(
                 item: item,
@@ -1524,6 +1542,18 @@ private struct MobileClipboardItemRow: View {
 private struct MobileClipboardItemDetailView: View {
     let item: ClipboardItem
     var isFullScreen = false
+    let imageDataProvider: (@MainActor (ClipboardItem) async -> Data?)?
+    @State private var imageData: Data?
+
+    init(
+        item: ClipboardItem,
+        isFullScreen: Bool = false,
+        imageDataProvider: (@MainActor (ClipboardItem) async -> Data?)? = nil
+    ) {
+        self.item = item
+        self.isFullScreen = isFullScreen
+        self.imageDataProvider = imageDataProvider
+    }
 
     var body: some View {
         ScrollView {
@@ -1532,7 +1562,11 @@ private struct MobileClipboardItemDetailView: View {
                     .font(isFullScreen ? .largeTitle.bold() : .title2.bold())
                     .lineLimit(3)
 
-                MobileVisualPreviewSummary(item: item)
+                if let imageData {
+                    MobileDetailImage(data: imageData)
+                } else {
+                    MobileVisualPreviewSummary(item: item)
+                }
 
                 Text(ClipboardPlainTextRenderer.plainText(for: item))
                     .font(.body)
@@ -1587,6 +1621,38 @@ private struct MobileClipboardItemDetailView: View {
             .padding()
         }
         .navigationTitle("label.preview")
+        .task(id: item.id) {
+            guard let imageDataProvider else { return }
+            let shouldLoadImage = item.presentationContentType == .image
+                || item.visualPreview.prefersImageThumbnail
+                || item.presentationContentType == .url
+            guard shouldLoadImage else { return }
+            imageData = await imageDataProvider(item)
+        }
+    }
+}
+
+private struct MobileDetailImage: View {
+    let data: Data
+
+    var body: some View {
+        #if canImport(UIKit)
+        if let image = UIImage(data: data) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: .infinity, maxHeight: 360)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        #elseif canImport(AppKit)
+        if let image = NSImage(data: data) {
+            Image(nsImage: image)
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: .infinity, maxHeight: 360)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        #endif
     }
 }
 
