@@ -3226,6 +3226,10 @@ public final class PasteBuddyStore {
         guard var item = item(withID: itemID) else { return }
         guard item.contentType == .text else { return }
         item.payload.text = text
+        item.payload.htmlString = nil
+        item.payload.rtfData = nil
+        item.payload.rtfAssetID = nil
+        item.payload.rtfByteCount = nil
         item.updatedAt = Date()
         item.refreshSearchDocument()
         guard persistHistoryItem(item) else { return }

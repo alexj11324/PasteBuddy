@@ -2144,7 +2144,7 @@ final class PasteBuddyStoreTests: XCTestCase {
             deviceName: "Test Mac",
             contentType: .text,
             title: "Friendly Title",
-            payload: ClipboardPayload(text: "before")
+            payload: ClipboardPayload(text: "before", htmlString: "<b>before</b>", rtfData: Data([0x7b]))
         ))
 
         store.updateTextItem(item.id, to: "after edit")
@@ -2152,6 +2152,10 @@ final class PasteBuddyStoreTests: XCTestCase {
 
         XCTAssertEqual(store.snapshot.items.first?.title, "Friendly Title")
         XCTAssertEqual(store.snapshot.items.first?.payload.text, "after edit")
+        XCTAssertNil(store.snapshot.items.first?.payload.htmlString)
+        XCTAssertNil(store.snapshot.items.first?.payload.rtfData)
+        XCTAssertNil(store.snapshot.items.first?.payload.rtfAssetID)
+        XCTAssertNil(store.snapshot.items.first?.payload.rtfByteCount)
         XCTAssertEqual(store.filteredItems.map(\.id), [item.id])
     }
 
