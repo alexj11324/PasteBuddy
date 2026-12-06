@@ -237,6 +237,11 @@ public struct MobileClipboardBrowserView: View {
                 }
             }
             .navigationTitle(navigationTitle)
+            .onChange(of: usesCompactTimeline) { _, isCompact in
+                if isCompact && !store.searchQuery.isEmpty {
+                    isSearchPresented = true
+                }
+            }
             #if canImport(UIKit)
             .navigationBarTitleDisplayMode(.inline)
             #endif
