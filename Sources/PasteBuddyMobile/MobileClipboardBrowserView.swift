@@ -1315,6 +1315,20 @@ private struct MobileClipboardTimelineCard: View {
                     .padding(.horizontal, 10)
                     .padding(.top, 6)
                 }
+            } else if item.presentationContentType == .url {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(linkFallbackTitle)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(2)
+                    if let linkDisplayURL, linkDisplayURL != linkFallbackTitle {
+                        Text(linkDisplayURL)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 10)
             } else {
                 timelineContentText
                     .foregroundStyle(.primary)
@@ -1337,15 +1351,15 @@ private struct MobileClipboardTimelineCard: View {
                 Color.clear.frame(height: 4)
             }
         }
-        .frame(minHeight: 112, alignment: .top)
-        .background(cardBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .frame(maxWidth: .infinity, alignment: .top)
+        .background(cardBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(Color.accentColor.opacity(isSelected ? 0.65 : 0), lineWidth: 2)
         }
-        .shadow(color: .black.opacity(0.08), radius: 8, y: 3)
-        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .shadow(color: .black.opacity(0.06), radius: 5, y: 2)
+        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .accessibilityLabel(item.title)
         .task(id: item.id) {
             if item.presentationContentType == .url {
@@ -1371,17 +1385,23 @@ private struct MobileClipboardTimelineCard: View {
             + Text("\n" + remainder).font(.caption)
     }
 
+    private var linkFallbackTitle: String {
+        guard let urlString = item.payload.presentationURLString,
+              item.title.isEmpty || item.title == urlString,
+              let url = URL(string: urlString),
+              let host = url.host() else {
+            return item.title.isEmpty ? (linkDisplayURL ?? item.summary) : item.title
+        }
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
+
     private var linkDisplayURL: String? {
         guard let urlString = item.payload.presentationURLString,
               let url = URL(string: urlString),
               let host = url.host() else {
             return item.payload.presentationURLString
         }
-        var display = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
-        if url.path != "/" {
-            display += url.path
-        }
-        return display
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
     }
 
     private var cardBackground: Color {
