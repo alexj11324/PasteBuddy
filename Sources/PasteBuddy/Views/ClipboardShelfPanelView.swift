@@ -1178,6 +1178,27 @@ struct ClipboardShelfPanelView: View {
         }
     }
 
+    private func selectAllRenderedItems() {
+        let ids = Set(renderedShelfItems.map(\.id))
+        shelfInteraction.setSelectedIDs(ids)
+        store.setSelectedItemIDs(
+            shelfInteraction.selectedIDs,
+            primaryID: shelfInteraction.primarySelectedID,
+            in: shelfScope
+        )
+    }
+
+    private func selectBoundaryItem(first: Bool) {
+        guard let item = first ? renderedShelfItems.first : renderedShelfItems.last else { return }
+        selectSingleItem(item.id)
+    }
+
+    private func openSelectedItem() -> Bool {
+        guard let url = selectedItemsInDisplayOrder.first?.openableURL else { return false }
+        NSWorkspace.shared.open(url)
+        return true
+    }
+
     private func handleShelfKeyPress(_ keyPress: KeyPress, allowsPreview: Bool) -> KeyPress.Result {
         let modifiers = keyPress.modifiers
 
@@ -1193,6 +1214,29 @@ struct ClipboardShelfPanelView: View {
             }
             if modifiers == .shift {
                 pasteSelected(format: .plainText)
+                return .handled
+            }
+        }
+
+        if modifiers == .command, !isSearchFocused {
+            switch keyPress.characters.lowercased() {
+            case "a":
+                selectAllRenderedItems()
+                return .handled
+            case "o":
+                if openSelectedItem() {
+                    return .handled
+                }
+            default:
+                break
+            }
+
+            if keyPress.key == .upArrow {
+                selectBoundaryItem(first: true)
+                return .handled
+            }
+            if keyPress.key == .downArrow {
+                selectBoundaryItem(first: false)
                 return .handled
             }
         }

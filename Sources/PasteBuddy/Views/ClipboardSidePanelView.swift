@@ -932,6 +932,27 @@ struct ClipboardSidePanelView: View {
         }
     }
 
+    private func selectAllRenderedItems() {
+        let ids = Set(renderedItems.map(\.id))
+        interaction.setSelectedIDs(ids)
+        store.setSelectedItemIDs(
+            interaction.selectedIDs,
+            primaryID: interaction.primarySelectedID,
+            in: sideScope
+        )
+    }
+
+    private func selectBoundaryItem(first: Bool) {
+        guard let item = first ? renderedItems.first : renderedItems.last else { return }
+        selectSingleItem(item.id)
+    }
+
+    private func openSelectedItem() -> Bool {
+        guard let url = selectedItemsInDisplayOrder.first?.openableURL else { return false }
+        NSWorkspace.shared.open(url)
+        return true
+    }
+
     private func handleKeyPress(_ keyPress: KeyPress) -> KeyPress.Result {
         let modifiers = keyPress.modifiers
 
@@ -947,6 +968,29 @@ struct ClipboardSidePanelView: View {
             }
             if modifiers == .shift {
                 pasteSelected(format: .plainText)
+                return .handled
+            }
+        }
+
+        if modifiers == .command, !isSearchFocused {
+            switch keyPress.characters.lowercased() {
+            case "a":
+                selectAllRenderedItems()
+                return .handled
+            case "o":
+                if openSelectedItem() {
+                    return .handled
+                }
+            default:
+                break
+            }
+
+            if keyPress.key == .upArrow {
+                selectBoundaryItem(first: true)
+                return .handled
+            }
+            if keyPress.key == .downArrow {
+                selectBoundaryItem(first: false)
                 return .handled
             }
         }
