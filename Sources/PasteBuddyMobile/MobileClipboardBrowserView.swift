@@ -1410,7 +1410,17 @@ private struct MobileClipboardTimelineCard: View {
               let host = url.host() else {
             return item.title.isEmpty ? (linkDisplayURL ?? item.summary) : item.title
         }
-        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        let displayHost = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        guard let pageSlug = url.path.split(separator: "/").last else {
+            return displayHost
+        }
+        let decodedSlug = String(pageSlug).removingPercentEncoding ?? String(pageSlug)
+        let words = decodedSlug
+            .replacingOccurrences(of: "-", with: " ")
+            .replacingOccurrences(of: "_", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !words.isEmpty else { return displayHost }
+        return words.prefix(1).uppercased() + words.dropFirst()
     }
 
     private var linkDisplayURL: String? {
