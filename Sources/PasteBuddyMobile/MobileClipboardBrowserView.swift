@@ -386,11 +386,12 @@ public struct MobileClipboardBrowserView: View {
                 pinboard: route.pinboardID.flatMap { id in
                     store.userPinboards.first { $0.id == id }
                 }
-            ) { name in
+            ) { name, colorHex in
                 if let pinboardID = route.pinboardID {
                     store.renamePinboard(pinboardID, to: name)
+                    store.updatePinboardColor(pinboardID, to: colorHex)
                 } else {
-                    _ = store.createPinboard(named: name)
+                    _ = store.createPinboard(named: name, colorHex: colorHex)
                 }
             }
         }
@@ -438,14 +439,27 @@ public struct MobileClipboardBrowserView: View {
                         Button {
                             store.selectedScope = .pinboard(pinboard.id)
                         } label: {
-                            Label(pinboard.name, systemImage: store.selectedScope == .pinboard(pinboard.id) ? "checkmark" : "pin")
+                            Label {
+                                Text(pinboard.name)
+                            } icon: {
+                                pinboardMenuImage(
+                                    isSelected: store.selectedScope == .pinboard(pinboard.id),
+                                    color: pinboard.mobileColor
+                                )
+                            }
                         }
                     }
                 }
             } label: {
                 HStack(spacing: 7) {
-                    Image(systemName: scopeToolbarIcon)
-                        .font(.subheadline)
+                    if let selectedPinboard {
+                        Circle()
+                            .fill(selectedPinboard.mobileColor)
+                            .frame(width: 9, height: 9)
+                    } else {
+                        Image(systemName: scopeToolbarIcon)
+                            .font(.subheadline)
+                    }
                     Text(navigationTitle)
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
@@ -485,6 +499,11 @@ public struct MobileClipboardBrowserView: View {
         .padding(.bottom, 4)
     }
 
+    private var selectedPinboard: Pinboard? {
+        guard case .pinboard(let id) = store.selectedScope else { return nil }
+        return store.snapshot.pinboards.first { $0.id == id }
+    }
+
     private var scopeToolbarIcon: String {
         switch store.selectedScope {
         case .history:
@@ -520,7 +539,13 @@ public struct MobileClipboardBrowserView: View {
     }
 
     private func pinboardLabel(_ pinboard: Pinboard) -> some View {
-        Label(pinboard.name, systemImage: "pin")
+        Label {
+            Text(pinboard.name)
+        } icon: {
+            Circle()
+                .fill(pinboard.mobileColor)
+                .frame(width: 10, height: 10)
+        }
             .tag(PasteScope.pinboard(pinboard.id))
             .dropDestination(for: MobilePinboardItemDragPayload.self) { payloads, _ in
                 let itemIDs = payloads.flatMap(\.ids)
@@ -593,20 +618,57 @@ private struct MobilePinboardEditorRoute: Identifiable {
 
 private struct MobilePinboardEditorView: View {
     let pinboard: Pinboard?
-    let onSave: (String) -> Void
+    let onSave: (String, String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
+    @State private var colorHex: String
 
-    init(pinboard: Pinboard?, onSave: @escaping (String) -> Void) {
+    private let colorPalette = [
+        (hex: "#FF3B30", labelKey: "label.color_red"),
+        (hex: "#FF9500", labelKey: "label.color_orange"),
+        (hex: "#FFCC00", labelKey: "label.color_yellow"),
+        (hex: "#34C759", labelKey: "label.color_green"),
+        (hex: "#0A84FF", labelKey: "label.color_blue"),
+        (hex: "#5E5CE6", labelKey: "label.color_indigo"),
+        (hex: "#BF5AF2", labelKey: "label.color_purple"),
+        (hex: "#8E8E93", labelKey: "label.color_gray")
+    ]
+
+    init(pinboard: Pinboard?, onSave: @escaping (String, String) -> Void) {
         self.pinboard = pinboard
         self.onSave = onSave
         _name = State(initialValue: pinboard?.name ?? "")
+        _colorHex = State(initialValue: pinboard?.colorHex ?? "#0A84FF")
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 TextField("label.name", text: $name)
+                Section("label.color") {
+                    HStack(spacing: 12) {
+                        ForEach(colorPalette, id: \.hex) { choice in
+                            Button {
+                                colorHex = choice.hex
+                            } label: {
+                                Circle()
+                                    .fill(Color(mobileHex: choice.hex) ?? .blue)
+                                    .frame(width: 26, height: 26)
+                                    .overlay {
+                                        if colorHex.caseInsensitiveCompare(choice.hex) == .orderedSame {
+                                            Image(systemName: "checkmark")
+                                                .font(.caption2.weight(.bold))
+                                                .foregroundStyle(.white)
+                                        }
+                                    }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text(LocalizedStringKey(choice.labelKey)))
+                            .accessibilityValue(Text(LocalizedStringKey(colorHex.caseInsensitiveCompare(choice.hex) == .orderedSame ? "state.selected" : "label.not_selected")))
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
             }
             .navigationTitle(pinboard == nil ? "label.new_pinboard" : "action.rename")
             .toolbar {
@@ -615,7 +677,7 @@ private struct MobilePinboardEditorView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("action.save") {
-                        onSave(name)
+                        onSave(name, colorHex)
                         dismiss()
                     }
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -1104,7 +1166,11 @@ private struct MobileClipboardTimelineGrid: View {
                                 onPin(item, pinboard.id)
                             }
                         } label: {
-                            Label(pinboard.name, systemImage: isPinned ? "checkmark" : "pin")
+                            Label {
+                                Text(pinboard.name)
+                            } icon: {
+                                pinboardMenuImage(isSelected: isPinned, color: pinboard.mobileColor)
+                            }
                         }
                     }
                 } label: {
@@ -1125,6 +1191,51 @@ private struct MobileClipboardTimelineGrid: View {
                 Label("action.delete", systemImage: "trash")
             }
         }
+    }
+}
+
+
+
+private func pinboardMenuImage(isSelected: Bool, color: Color) -> Image {
+    #if canImport(UIKit)
+    let size = CGSize(width: 18, height: 18)
+    let image = UIGraphicsImageRenderer(size: size).image { _ in
+        UIColor(color).setFill()
+        UIBezierPath(ovalIn: CGRect(origin: .zero, size: size)).fill()
+        if isSelected,
+           let checkmark = UIImage(systemName: "checkmark")?
+            .withConfiguration(UIImage.SymbolConfiguration(pointSize: 9, weight: .bold))
+            .withTintColor(.white, renderingMode: .alwaysOriginal) {
+            let rect = CGRect(
+                x: (size.width - checkmark.size.width) / 2,
+                y: (size.height - checkmark.size.height) / 2,
+                width: checkmark.size.width,
+                height: checkmark.size.height
+            )
+            checkmark.draw(in: rect)
+        }
+    }
+    return Image(uiImage: image)
+    #else
+    return Image(systemName: isSelected ? "checkmark.circle.fill" : "circle.fill")
+    #endif
+}
+
+private extension Pinboard {
+    var mobileColor: Color {
+        Color(mobileHex: colorHex) ?? .blue
+    }
+}
+
+private extension Color {
+    init?(mobileHex: String) {
+        let value = mobileHex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+        guard value.count == 6, let int = Int(value, radix: 16) else { return nil }
+        self.init(
+            red: Double((int >> 16) & 0xFF) / 255,
+            green: Double((int >> 8) & 0xFF) / 255,
+            blue: Double(int & 0xFF) / 255
+        )
     }
 }
 
