@@ -462,7 +462,25 @@ struct ClipboardSidePanelView: View {
                 canMoveRight: canMoveRight,
                 onMoveLeft: moveLeft,
                 onMoveRight: moveRight,
-                action: { setSideScope(.pinboard(pinboard.id)) }
+                action: { setSideScope(.pinboard(pinboard.id)) },
+                contextActions: [
+                    ClipboardCollectionStripContextAction(
+                        title: localized("label.edit_pinboard"),
+                        isDestructive: false,
+                        action: { PinboardManagementActions.editPinboard(pinboard, store: store) }
+                    ),
+                    ClipboardCollectionStripContextAction(
+                        title: localized("action.delete_pinboard"),
+                        isDestructive: true,
+                        action: {
+                            PinboardManagementActions.confirmDeletePinboard(pinboard, store: store) {
+                                if sideScope == .pinboard(pinboard.id) {
+                                    setSideScope(.history)
+                                }
+                            }
+                        }
+                    )
+                ]
             )
         }
     }

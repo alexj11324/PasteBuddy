@@ -562,7 +562,25 @@ struct ClipboardShelfPanelView: View {
                 canMoveRight: canMoveRight,
                 onMoveLeft: moveLeft,
                 onMoveRight: moveRight,
-                action: { setScope(.pinboard(pinboard.id)) }
+                action: { setScope(.pinboard(pinboard.id)) },
+                contextActions: [
+                    ClipboardCollectionStripContextAction(
+                        title: localized("label.edit_pinboard"),
+                        isDestructive: false,
+                        action: { PinboardManagementActions.editPinboard(pinboard, store: store) }
+                    ),
+                    ClipboardCollectionStripContextAction(
+                        title: localized("action.delete_pinboard"),
+                        isDestructive: true,
+                        action: {
+                            PinboardManagementActions.confirmDeletePinboard(pinboard, store: store) {
+                                if shelfScope == .pinboard(pinboard.id) {
+                                    setScope(.history)
+                                }
+                            }
+                        }
+                    )
+                ]
             )
         }
     }

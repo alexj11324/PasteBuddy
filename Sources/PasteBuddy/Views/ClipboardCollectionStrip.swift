@@ -3,6 +3,12 @@ import PasteBuddyCore
 import SwiftUI
 import UniformTypeIdentifiers
 
+struct ClipboardCollectionStripContextAction {
+    let title: String
+    let isDestructive: Bool
+    let action: () -> Void
+}
+
 struct ClipboardCollectionStripItem {
     let id: ClipboardCollectionID
     let title: String
@@ -14,6 +20,7 @@ struct ClipboardCollectionStripItem {
     let onMoveLeft: () -> Void
     let onMoveRight: () -> Void
     let action: () -> Void
+    var contextActions: [ClipboardCollectionStripContextAction] = []
 
     var reorderID: String { id.id }
 }
@@ -332,11 +339,30 @@ private struct SwiftUIClipboardCollectionButton: View {
     @ViewBuilder
     private var styledButton: some View {
         if item.isSelected || isDropTargeted {
-            button
+            buttonWithContextMenu
                 .buttonStyle(.glassProminent)
         } else {
-            button
+            buttonWithContextMenu
                 .buttonStyle(.glass)
+        }
+    }
+
+    @ViewBuilder
+    private var buttonWithContextMenu: some View {
+        if item.contextActions.isEmpty {
+            button
+        } else {
+            button
+                .contextMenu {
+                    ForEach(Array(item.contextActions.enumerated()), id: \.offset) { indexedAction in
+                        let contextAction = indexedAction.element
+                        if contextAction.isDestructive {
+                            Button(contextAction.title, role: .destructive, action: contextAction.action)
+                        } else {
+                            Button(contextAction.title, action: contextAction.action)
+                        }
+                    }
+                }
         }
     }
 
@@ -1000,6 +1026,7 @@ private final class ClipboardCollectionViewItem: NSCollectionViewItem {
         let itemView = view as? ClipboardCollectionItemView
         itemView?.activation = model.action
         itemView?.dropConfiguration = dropConfiguration
+        itemView?.contextActions = model.contextActions
         let rootView = ClipboardCollectionChipLabel(
             title: model.title,
             isSelected: model.isSelected,
@@ -1052,6 +1079,15 @@ private final class ClipboardCollectionViewItem: NSCollectionViewItem {
                 }
             ))
         }
+        for contextAction in model.contextActions {
+            actions.append(NSAccessibilityCustomAction(
+                name: contextAction.title,
+                handler: {
+                    contextAction.action()
+                    return true
+                }
+            ))
+        }
         view.setAccessibilityCustomActions(actions)
     }
 }
@@ -1060,6 +1096,7 @@ private final class ClipboardCollectionViewItem: NSCollectionViewItem {
 private final class ClipboardCollectionItemView: NSView {
     var activation: (() -> Void)?
     var dropConfiguration: ClipboardCollectionItemDropConfiguration?
+    var contextActions: [ClipboardCollectionStripContextAction] = []
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -1118,11 +1155,43 @@ private final class ClipboardCollectionItemView: NSView {
         activation?()
     }
 
+    override func menu(for event: NSEvent) -> NSMenu? {
+        guard !contextActions.isEmpty else { return super.menu(for: event) }
+        let menu = NSMenu()
+        for contextAction in contextActions {
+            let item = ClipboardCollectionMenuItem(
+                title: contextAction.title,
+                action: #selector(performContextAction(_:)),
+                keyEquivalent: ""
+            )
+            item.target = self
+            item.actionHandler = contextAction.action
+            if contextAction.isDestructive {
+                item.attributedTitle = NSAttributedString(
+                    string: contextAction.title,
+                    attributes: [.foregroundColor: NSColor.systemRed]
+                )
+            }
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    @objc
+    private func performContextAction(_ sender: NSMenuItem) {
+        guard let item = sender as? ClipboardCollectionMenuItem else { return }
+        item.actionHandler?()
+    }
+
     override func accessibilityPerformPress() -> Bool {
         guard let activation else { return false }
         activation()
         return true
     }
+}
+
+private final class ClipboardCollectionMenuItem: NSMenuItem {
+    var actionHandler: (() -> Void)?
 }
 
 @MainActor
