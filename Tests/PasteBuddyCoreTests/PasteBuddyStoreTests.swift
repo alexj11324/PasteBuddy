@@ -4443,6 +4443,40 @@ final class PasteBuddyStoreTests: XCTestCase {
                        "Forwarded item must carry the thumbnail so peers can merge it")
     }
 
+    func testEnrichLinkPreviewPreservesExternallyImportedItems() async throws {
+        let harness = try StoreHarness()
+        defer { harness.cleanup() }
+
+        let store = PasteBuddyStore(diskStore: harness.snapshotStore)
+        ClipboardLinkMetadataFetcher.fetchOverrideForTesting = { _ in
+            ClipboardLinkPreviewMetadata(title: "Example Domain", imageData: nil)
+        }
+        defer { ClipboardLinkMetadataFetcher.fetchOverrideForTesting = nil }
+
+        let link = store.addCapturedItem(ClipboardItem(
+            sourceAppName: "Terminal",
+            deviceName: "Test Mac",
+            contentType: .url,
+            title: "example.com",
+            payload: ClipboardPayload(urlString: "https://example.com/shared")
+        ))
+        let externalItem = ClipboardItem(
+            sourceAppName: "Share Extension",
+            deviceName: "Test Device",
+            contentType: .text,
+            title: "Imported while enrichment was in flight",
+            payload: ClipboardPayload(text: "Imported while enrichment was in flight")
+        )
+        var externalSnapshot = try harness.snapshotStore.load()
+        externalSnapshot.items.insert(externalItem, at: 0)
+        try harness.snapshotStore.save(externalSnapshot)
+
+        await store.enrichLinkPreviewMetadataIfNeeded(for: link)
+
+        XCTAssertTrue(store.snapshot.items.contains { $0.id == externalItem.id })
+        XCTAssertEqual(store.snapshot.items.first { $0.id == link.id }?.title, "Example Domain")
+    }
+
     func testEnrichLinkPreviewMetadataDoesNotForwardTitleOnlyUpgrade() async throws {
         let harness = try StoreHarness()
         defer { harness.cleanup() }

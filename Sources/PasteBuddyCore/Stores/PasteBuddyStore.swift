@@ -1663,8 +1663,14 @@ public final class PasteBuddyStore {
 
         guard let metadata = await ClipboardLinkMetadataFetcher.fetch(for: urlString),
               snapshot.settingsBehavior.generateLinkPreviews,
-              metadata.title != nil || metadata.imageData != nil,
-              var currentItem = self.item(withID: item.id),
+              metadata.title != nil || metadata.imageData != nil else {
+            return
+        }
+
+        if saveDebounceNanoseconds == nil {
+            load()
+        }
+        guard var currentItem = self.item(withID: item.id),
               !currentItem.payload.hasImageAsset else {
             return
         }
