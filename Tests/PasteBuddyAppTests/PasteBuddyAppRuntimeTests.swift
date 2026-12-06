@@ -3454,6 +3454,7 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(mobileSource.contains("colorPalette"))
         XCTAssertTrue(mobileSource.contains("pinboardMenuImage"))
         XCTAssertTrue(mobileSource.contains("let onSave: (String?, String?) -> Void"))
+        XCTAssertTrue(mobileSource.contains("guard name != nil || colorHex != nil else { return }"))
         XCTAssertTrue(mobileSource.contains("store.load()"))
         XCTAssertTrue(mobileSource.contains("store.renamePinboard(pinboardID, to: name)"))
         XCTAssertTrue(mobileSource.contains("store.deletePinboard(pinboard.id)"))

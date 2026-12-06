@@ -8,6 +8,35 @@ import CloudKit
 
 @MainActor
 final class PasteBuddyStoreTests: XCTestCase {
+    func testLoadPreservesValidSelection() throws {
+        let harness = try StoreHarness()
+        defer { harness.cleanup() }
+
+        let store = PasteBuddyStore(diskStore: harness.snapshotStore)
+        let first = store.addCapturedItem(ClipboardItem(
+            sourceAppName: "Notes",
+            deviceName: "Test Mac",
+            contentType: .text,
+            title: "First",
+            payload: ClipboardPayload(text: "first")
+        ))
+        let second = store.addCapturedItem(ClipboardItem(
+            sourceAppName: "Notes",
+            deviceName: "Test Mac",
+            contentType: .text,
+            title: "Second",
+            payload: ClipboardPayload(text: "second")
+        ))
+        store.selectedItemID = first.id
+        store.selectedItemIDs = [first.id]
+
+        store.load()
+
+        XCTAssertEqual(store.selectedItemID, first.id)
+        XCTAssertEqual(store.selectedItemIDs, [first.id])
+        XCTAssertTrue(store.filteredItems.contains(where: { $0.id == second.id }))
+    }
+
     func testSearchMatchesStoredOCRMetadata() throws {
         let harness = try StoreHarness()
         defer { harness.cleanup() }

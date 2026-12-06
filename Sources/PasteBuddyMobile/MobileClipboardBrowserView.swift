@@ -388,6 +388,7 @@ public struct MobileClipboardBrowserView: View {
                 }
             ) { name, colorHex in
                 if let pinboardID = route.pinboardID {
+                    guard name != nil || colorHex != nil else { return }
                     store.load()
                     if let name {
                         store.renamePinboard(pinboardID, to: name)

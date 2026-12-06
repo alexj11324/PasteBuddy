@@ -246,8 +246,15 @@ public final class PasteBuddyStore {
                     }
                 }
             }
-            selectedItemID = filteredItems.first?.id
-            selectedItemIDs = selectedItemID.map { [$0] } ?? []
+            let filteredIDs = Set(filteredItems.map(\.id))
+            let preservedSelectedIDs = selectedItemIDs.filter { filteredIDs.contains($0) }
+            if !preservedSelectedIDs.isEmpty {
+                selectedItemIDs = preservedSelectedIDs
+                selectedItemID = preservedSelectedIDs.first
+            } else {
+                selectedItemID = filteredItems.first?.id
+                selectedItemIDs = selectedItemID.map { [$0] } ?? []
+            }
             if repairedShortcutConfiguration || didMigrateSnapshot {
                 save()
             }
