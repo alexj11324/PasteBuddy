@@ -956,12 +956,53 @@ struct ClipboardSidePanelView: View {
             return .handled
         }
 
+        if modifiers == .command, keyPress.characters.lowercased() == "a", !isSearchFocused {
+            selectAllItems()
+            return .handled
+        }
+
+        if modifiers == .command, keyPress.characters.lowercased() == "o", !isSearchFocused {
+            openSelectedItem()
+            return .handled
+        }
+
+        if modifiers == .command, keyPress.key == .upArrow, !isSearchFocused {
+            selectEdgeItem(first: true)
+            return .handled
+        }
+
+        if modifiers == .command, keyPress.key == .downArrow, !isSearchFocused {
+            selectEdgeItem(first: false)
+            return .handled
+        }
 
         if ClipboardPanelSearchInput.accepts(modifiers), !isSearchFocused, beginSearch(with: keyPress.characters) {
             return .handled
         }
 
         return .ignored
+    }
+
+    private func openSelectedItem() {
+        guard let item = selectedItemsInDisplayOrder.first,
+              let url = item.openableURL else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    private func selectAllItems() {
+        let ids = Set(renderedItems.map(\.id))
+        guard !ids.isEmpty else { return }
+        interaction.setSelectedIDs(ids)
+        store.setSelectedItemIDs(
+            interaction.selectedIDs,
+            primaryID: interaction.primarySelectedID,
+            in: sideScope
+        )
+    }
+
+    private func selectEdgeItem(first: Bool) {
+        guard let item = first ? renderedItems.first : renderedItems.last else { return }
+        selectSingleItem(item.id)
     }
 
     private func handlePanelArrowKey(_ request: ClipboardPanelArrowKeyRequest) {
