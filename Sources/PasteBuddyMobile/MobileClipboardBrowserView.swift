@@ -229,6 +229,7 @@ public struct MobileClipboardBrowserView: View {
                     }
 
                     Button {
+                        store.load()
                         if let item = MobilePasteboardWriter.currentClipboardItem() {
                             store.addCapturedItem(item)
                         }
