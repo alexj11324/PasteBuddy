@@ -2170,6 +2170,7 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(source.contains("store.load()"))
         XCTAssertTrue(source.contains("mutableInput.preferredPinboardID = selectedPinboardID"))
         XCTAssertTrue(source.contains("savePreparedContent()"))
+        XCTAssertTrue(source.contains("retryButton.isHidden = false\n        cancelButton.isHidden = false"))
         XCTAssertTrue(source.contains("MobileShareActionImportResult("))
     }
 

@@ -269,6 +269,7 @@ final class ShareActionViewController: UIViewController {
     private func showFailure(_ message: String) {
         activityIndicator.stopAnimating()
         retryButton.isHidden = false
+        cancelButton.isHidden = false
         messageLabel.textColor = .systemRed
         messageLabel.text = message
     }
