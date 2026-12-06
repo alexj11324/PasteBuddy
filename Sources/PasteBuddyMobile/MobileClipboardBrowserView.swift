@@ -43,7 +43,7 @@ public struct MobileClipboardBrowserView: View {
                         .tag(PasteScope.pasteStack)
                 }
 
-                Section("label.pinboards") {
+                Section {
                     ForEach(store.userPinboards) { pinboard in
                         pinboardLabel(pinboard)
                             .contextMenu {
@@ -60,11 +60,23 @@ public struct MobileClipboardBrowserView: View {
                                 }
                             }
                     }
+                    .onMove { offsets, destination in
+                        store.load()
+                        store.moveUserPinboards(fromOffsets: offsets, toOffset: destination)
+                    }
 
                     Button {
                         pinboardEditorRoute = MobilePinboardEditorRoute(id: UUID(), pinboardID: nil)
                     } label: {
                         Label("label.new_pinboard", systemImage: "plus")
+                    }
+                } header: {
+                    HStack {
+                        Text("label.pinboards")
+                        Spacer()
+                        #if os(iOS)
+                        EditButton()
+                        #endif
                     }
                 }
 

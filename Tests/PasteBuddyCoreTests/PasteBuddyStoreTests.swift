@@ -528,6 +528,22 @@ final class PasteBuddyStoreTests: XCTestCase {
         XCTAssertEqual(reloaded.snapshot.pinboards.first(where: { $0.id == pinboardID })?.itemIDs, [])
     }
 
+    func testMoveUserPinboardsDownwardMovesToEndWithoutCrash() throws {
+        let harness = try StoreHarness()
+        defer { harness.cleanup() }
+
+        let store = PasteBuddyStore(diskStore: harness.snapshotStore)
+        let originalIDs = store.userPinboards.map(\.id)
+        store.createPinboard(named: "Research")
+        store.createPinboard(named: "Launch")
+        let initialIDs = store.userPinboards.map(\.id)
+        XCTAssertEqual(initialIDs.prefix(originalIDs.count), ArraySlice(originalIDs))
+
+        store.moveUserPinboards(fromOffsets: IndexSet(integer: 0), toOffset: initialIDs.count)
+
+        XCTAssertEqual(store.userPinboards.map(\.id), Array(initialIDs.dropFirst()) + [initialIDs[0]])
+    }
+
     func testPinboardRecolorAndReorderPersistThroughEncryptedStore() throws {
         let harness = try StoreHarness()
         defer { harness.cleanup() }

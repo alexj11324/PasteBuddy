@@ -4258,7 +4258,8 @@ extension Array {
     fileprivate mutating func move(fromOffsets offsets: IndexSet, toOffset offset: Int) {
         let movingValues = offsets.map { self[$0] }
         remove(atOffsets: offsets)
-        insert(contentsOf: movingValues, at: offset)
+        let insertionOffset = offset - offsets.filter { $0 < offset }.count
+        insert(contentsOf: movingValues, at: insertionOffset)
     }
 
     fileprivate mutating func remove(atOffsets offsets: IndexSet) {
