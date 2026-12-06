@@ -1,6 +1,9 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "label.icloud_clipboard_sync": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "iCloud Clipboard Sync" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "iCloud 剪贴板同步" } } } },
+    "message.icloud_clipboard_sync_private_database": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Clipboard history syncs through your private iCloud database when iCloud sync is on." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "开启 iCloud 同步后，剪贴板历史会通过你的 iCloud 私有数据库同步。" } } } },
+    "mobile.keyboard_sync.enable_icloud_in_app": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Turn on iCloud sync in the PasteBuddy app to sync this keyboard." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "在 PasteBuddy App 中开启 iCloud 同步后，这个键盘才会同步。" } } } },
     "action.choose_ai_plan": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Choose AI Plan" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "选择 AI 套餐" } } } },
     "action.configure_ai_search": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Configure AI Search" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "配置 AI 搜索" } } } },
     "action.current_plan": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Current Plan" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "当前套餐" } } } },
@@ -10143,22 +10146,6 @@
         }
       }
     },
-    "action.scan_pairing_qr": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scan Pairing QR"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "扫描配对二维码"
-          }
-        }
-      }
-    },
     "action.send_latest_clipboard_item": {
       "localizations": {
         "en": {
@@ -10171,22 +10158,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "发送最新剪贴板项目"
-          }
-        }
-      }
-    },
-    "action.send_selected_item": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send Selected Item"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "发送所选项目"
           }
         }
       }
@@ -10507,22 +10478,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "停止分享"
-          }
-        }
-      }
-    },
-    "action.sync_current_clipboard": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sync Current Clipboard"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "同步当前剪贴板"
           }
         }
       }
@@ -11465,22 +11420,6 @@
         }
       }
     },
-    "format.connected_to_peer": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connected to %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已连接到 %@"
-          }
-        }
-      }
-    },
     "format.direct_paste_clipboard_payloads_unavailable": {
       "localizations": {
         "en": {
@@ -11749,22 +11688,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "，标签：%@"
-          }
-        }
-      }
-    },
-    "format.last_received_item": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Last received: %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上次收到：%@"
           }
         }
       }
@@ -14332,22 +14255,6 @@
         }
       }
     },
-    "label.iroh_clipboard_sync": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Iroh Clipboard Sync"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Iroh 剪贴板同步"
-          }
-        }
-      }
-    },
     "label.items": {
       "localizations": {
         "en": {
@@ -15356,22 +15263,6 @@
         }
       }
     },
-    "label.pair_this_mac": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pair This Mac"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "配对这台 Mac"
-          }
-        }
-      }
-    },
     "label.panel_style": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Panel Layout"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "面板方向"}}}},
     "label.participants": {
       "localizations": {
@@ -15513,22 +15404,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已暂停"
-          }
-        }
-      }
-    },
-    "label.peer_endpoint_id": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Peer endpoint ID"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "对端 endpoint ID"
           }
         }
       }
@@ -16913,22 +16788,6 @@
         }
       }
     },
-    "label.this_device": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This Device"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "本设备"
-          }
-        }
-      }
-    },
     "label.this_mac": {
       "localizations": {
         "en": {
@@ -17761,22 +17620,6 @@
         }
       }
     },
-    "message.iroh_clipboard_sync_local_peer": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uses iroh peer-to-peer transport. Clipboard payloads are sent only to the connected peer."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用 iroh 点对点传输。剪贴板内容只会发送给已连接的对端。"
-          }
-        }
-      }
-    },
     "message.items_stay_in_clipboard_history_only_this": {
       "localizations": {
         "en": {
@@ -18113,18 +17956,34 @@
         }
       }
     },
-    "message.pairing_qr_saved": {
+    "message.paste_behavior_help": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pairing code saved. Connecting..."
+            "value": "Choose whether PasteBuddy inserts items into the current application or only copies them, and whether pasted text keeps its formatting."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存配对码，正在连接..."
+            "value": "选择 PasteBuddy 是插入到当前应用，还是只复制到剪贴板；也可选择粘贴文本时是否保留格式。"
+          }
+        }
+      }
+    },
+    "message.quick_paste_shortcuts_help": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While the clipboard panel is open, hold these modifiers and press digits 1–9 to paste visible items. Plain Text Mode pastes without formatting."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪贴板面板打开时，按住这些修饰键并输入数字 1–9，可粘贴当前可见项目。纯文本模式会去除格式。"
           }
         }
       }
@@ -18493,38 +18352,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在将共享内容保存到历史记录..."
-          }
-        }
-      }
-    },
-    "message.scan_pairing_qr_from_iphone": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scan this code from PasteBuddy on iPhone to pair with this Mac."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "用 iPhone 上的 PasteBuddy 扫描此二维码，即可与这台 Mac 配对。"
-          }
-        }
-      }
-    },
-    "message.scan_pairing_qr_from_mac": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scan the QR code shown in PasteBuddy on your Mac."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "扫描 Mac 版 PasteBuddy 中显示的二维码。"
           }
         }
       }
@@ -19981,22 +19808,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "当前环境无法复制纯文本。"
-          }
-        }
-      }
-    },
-    "mobile.keyboard_sync.configure_peer_in_app": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pair a Mac endpoint in the PasteBuddy app first."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请先在 PasteBuddy App 中配对 Mac endpoint。"
           }
         }
       }
