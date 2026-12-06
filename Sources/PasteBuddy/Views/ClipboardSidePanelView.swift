@@ -933,18 +933,34 @@ struct ClipboardSidePanelView: View {
     }
 
     private func selectAllRenderedItems() {
-        let ids = Set(renderedItems.map(\.id))
+        let items = fullyLoadedItemsForKeyboardSelection()
+        let ids = Set(items.map(\.id))
         interaction.setSelectedIDs(ids)
         store.setSelectedItemIDs(
-            interaction.selectedIDs,
-            primaryID: interaction.primarySelectedID,
+            ids,
+            primaryID: items.first?.id,
             in: sideScope
         )
     }
 
     private func selectBoundaryItem(first: Bool) {
-        guard let item = first ? renderedItems.first : renderedItems.last else { return }
+        let items = fullyLoadedItemsForKeyboardSelection()
+        guard let item = first ? items.first : items.last else { return }
         selectSingleItem(item.id)
+    }
+
+    private func fullyLoadedItemsForKeyboardSelection() -> [ClipboardItem] {
+        let items = store.filteredItems(for: sideScope)
+        sidePageTask?.cancel()
+        sidePageTask = nil
+        isLoadingSidePage = false
+        paging.reset(with: items, totalCount: items.count, queryID: queryState)
+        interaction.replaceItems(
+            items,
+            storeSelectedIDs: store.selectedItemIDs,
+            storePrimarySelectedID: store.selectedItemID
+        )
+        return items
     }
 
     private func openSelectedItem() -> Bool {

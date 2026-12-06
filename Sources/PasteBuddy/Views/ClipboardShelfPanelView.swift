@@ -1179,18 +1179,34 @@ struct ClipboardShelfPanelView: View {
     }
 
     private func selectAllRenderedItems() {
-        let ids = Set(renderedShelfItems.map(\.id))
+        let items = fullyLoadedItemsForKeyboardSelection()
+        let ids = Set(items.map(\.id))
         shelfInteraction.setSelectedIDs(ids)
         store.setSelectedItemIDs(
-            shelfInteraction.selectedIDs,
-            primaryID: shelfInteraction.primarySelectedID,
+            ids,
+            primaryID: items.first?.id,
             in: shelfScope
         )
     }
 
     private func selectBoundaryItem(first: Bool) {
-        guard let item = first ? renderedShelfItems.first : renderedShelfItems.last else { return }
+        let items = fullyLoadedItemsForKeyboardSelection()
+        guard let item = first ? items.first : items.last else { return }
         selectSingleItem(item.id)
+    }
+
+    private func fullyLoadedItemsForKeyboardSelection() -> [ClipboardItem] {
+        let items = store.filteredItems(for: shelfScope)
+        shelfPageTask?.cancel()
+        shelfPageTask = nil
+        isLoadingShelfPage = false
+        paging.reset(with: items, totalCount: items.count, queryID: shelfQueryState)
+        shelfInteraction.replaceItems(
+            items,
+            storeSelectedIDs: store.selectedItemIDs,
+            storePrimarySelectedID: store.selectedItemID
+        )
+        return items
     }
 
     private func openSelectedItem() -> Bool {
