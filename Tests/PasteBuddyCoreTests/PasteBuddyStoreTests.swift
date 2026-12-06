@@ -4256,11 +4256,14 @@ final class PasteBuddyStoreTests: XCTestCase {
         let imageSuggestion = try XCTUnwrap(store.filterSuggestions(matching: "image", limit: 20).first {
             $0.kind == .contentType && $0.value == ClipboardContentType.image.rawValue
         })
+        store.searchQuery = "no matching clipboard text"
         store.applyFilterSuggestion(imageSuggestion)
 
         XCTAssertEqual(store.contentTypeFilter, .image)
         XCTAssertEqual(store.filteredItems.map(\.title), ["Screenshot"])
         XCTAssertEqual(store.activeFilterSummaries.map(\.id), ["contentType:image"])
+        XCTAssertEqual(store.searchQuery, "")
+        XCTAssertEqual(store.selectedItemID, store.filteredItems.first?.id)
 
         store.clearFilter(.contentType)
 

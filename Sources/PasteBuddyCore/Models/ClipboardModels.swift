@@ -1,6 +1,10 @@
 import CryptoKit
 import Foundation
 
+private func clipboardModelLocalized(_ key: String, defaultValue: String) -> String {
+    PasteBuddyLocalization.string(key, defaultValue: defaultValue)
+}
+
 public enum ClipboardContentType: String, CaseIterable, Codable, Identifiable, Sendable {
     case text
     case url
@@ -11,6 +15,16 @@ public enum ClipboardContentType: String, CaseIterable, Codable, Identifiable, S
     public var id: String { rawValue }
 
     public var displayName: String {
+        switch self {
+        case .text: clipboardModelLocalized("label.text", defaultValue: "Text")
+        case .url: clipboardModelLocalized("label.link", defaultValue: "Link")
+        case .image: clipboardModelLocalized("label.image", defaultValue: "Image")
+        case .file: clipboardModelLocalized("label.file", defaultValue: "File")
+        case .mixed: clipboardModelLocalized("label.mixed", defaultValue: "Mixed")
+        }
+    }
+
+    public var stableName: String {
         switch self {
         case .text: "Text"
         case .url: "Link"
@@ -41,10 +55,10 @@ public enum SmartPinboardCategory: String, CaseIterable, Codable, Identifiable, 
 
     public var displayName: String {
         switch self {
-        case .text: "Text"
-        case .links: "Links"
-        case .images: "Images"
-        case .files: "Files"
+        case .text: clipboardModelLocalized("label.text", defaultValue: "Text")
+        case .links: clipboardModelLocalized("label.links", defaultValue: "Links")
+        case .images: clipboardModelLocalized("label.images", defaultValue: "Images")
+        case .files: clipboardModelLocalized("label.files", defaultValue: "Files")
         }
     }
 
@@ -172,6 +186,15 @@ public enum ClipboardFilterKind: String, CaseIterable, Codable, Identifiable, Se
     public var id: String { rawValue }
 
     public var displayName: String {
+        switch self {
+        case .contentType: clipboardModelLocalized("label.type", defaultValue: "Type")
+        case .sourceApp: clipboardModelLocalized("label.app", defaultValue: "App")
+        case .device: clipboardModelLocalized("label.device", defaultValue: "Device")
+        case .date: clipboardModelLocalized("label.date", defaultValue: "Date")
+        }
+    }
+
+    public var stableName: String {
         switch self {
         case .contentType: "Type"
         case .sourceApp: "App"
@@ -1248,7 +1271,7 @@ public struct ClipboardItem: Identifiable, Codable, Equatable, Sendable {
             reuseCategory.displayName,
             sourceAppName,
             deviceName,
-            contentType.displayName,
+            contentType.stableName,
             searchablePayloadText
         ].joined(separator: "\n"))
 
@@ -3981,6 +4004,14 @@ public enum ClipboardDateFilter: String, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
 
     public var displayName: String {
+        switch self {
+        case .any: clipboardModelLocalized("label.any_date", defaultValue: "Any Date")
+        case .today: clipboardModelLocalized("label.today", defaultValue: "Today")
+        case .last7Days: clipboardModelLocalized("label.last_7_days", defaultValue: "Last 7 Days")
+        }
+    }
+
+    public var stableName: String {
         switch self {
         case .any: "Any Date"
         case .today: "Today"
