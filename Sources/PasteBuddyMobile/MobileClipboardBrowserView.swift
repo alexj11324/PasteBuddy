@@ -1632,6 +1632,7 @@ private struct MobileClipboardItemDetailView: View {
         }
         .navigationTitle("label.preview")
         .task(id: item.id) {
+            imageData = nil
             guard let imageDataProvider else { return }
             let shouldLoadImage = item.presentationContentType == .image
                 || item.visualPreview.prefersImageThumbnail

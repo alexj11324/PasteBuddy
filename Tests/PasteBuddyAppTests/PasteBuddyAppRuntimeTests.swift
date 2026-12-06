@@ -3475,6 +3475,7 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(mobileSource.contains("imageDataProvider: store.imageData"))
         XCTAssertTrue(mobileSource.contains("linkMetadataProvider"))
         XCTAssertTrue(mobileSource.contains("MobileDetailImage(data: imageData)"))
+        XCTAssertTrue(mobileSource.contains("imageData = nil"))
         XCTAssertTrue(mobileSource.contains("await store.enrichLinkPreviewMetadataIfNeeded(for: item)"))
         XCTAssertTrue(mobileSource.contains("item.payload.text.flatMap"))
         XCTAssertTrue(mobileSource.contains("content.split(separator: \"\\n\""))
