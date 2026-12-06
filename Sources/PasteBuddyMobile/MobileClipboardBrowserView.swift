@@ -23,6 +23,9 @@ public struct MobileClipboardBrowserView: View {
     @State private var pinboardEditorRoute: MobilePinboardEditorRoute?
     @State private var showsNewTextEditor = false
     @State private var isSearchPresented = false
+    @State private var isSelectingItems = false
+    @State private var batchSelectedItemIDs: Set<UUID> = []
+    @State private var deletedItemCount = 1
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     public init(store: PasteBuddyStore, irohSync: IrohClipboardSyncService? = nil) {
@@ -89,6 +92,9 @@ public struct MobileClipboardBrowserView: View {
             .navigationTitle("brand.pastebuddy")
         } content: {
             VStack(spacing: 0) {
+                if usesCompactTimeline {
+                    compactSelectionHeader
+                }
                 if !usesCompactTimeline || isSearchPresented || !store.searchQuery.isEmpty {
                     MobileCompactSearchBar(
                         query: $store.searchQuery,
@@ -105,12 +111,18 @@ public struct MobileClipboardBrowserView: View {
                             selectedItemID: store.selectedItemID,
                             pinboards: store.snapshot.pinboards,
                             selectedScope: store.selectedScope,
+                            isSelectionMode: isSelectingItems,
+                            batchSelectedItemIDs: batchSelectedItemIDs,
                             imageDataProvider: store.imageData,
                             linkMetadataProvider: { item in
                                 await store.enrichLinkPreviewMetadataIfNeeded(for: item)
                             },
                             onSelect: { item in
-                                store.selectSingleItem(item.id)
+                                if isSelectingItems {
+                                    toggleBatchSelection(item)
+                                } else {
+                                    store.selectSingleItem(item.id)
+                                }
                             },
                             onPreview: { item in
                                 previewRoute = MobilePreviewRoute(id: item.id)
@@ -217,7 +229,9 @@ public struct MobileClipboardBrowserView: View {
                 .overlay(alignment: .bottom) {
                     if showsUndoDeleteBanner, store.canUndoDelete {
                         HStack(spacing: 10) {
-                            Text("message.clipboard_item_deleted")
+                            Text(deletedItemCount == 1
+                                 ? String(localized: "message.clipboard_item_deleted")
+                                 : String(format: NSLocalizedString("format.clipboard_items_deleted", comment: ""), deletedItemCount))
                                 .lineLimit(1)
                             Button("action.undo_delete") {
                                 store.undoLastDeletion()
@@ -236,7 +250,11 @@ public struct MobileClipboardBrowserView: View {
             }
             .safeAreaInset(edge: .bottom) {
                 if usesCompactTimeline {
-                    compactBottomToolbar
+                    if isSelectingItems {
+                        compactBatchActionToolbar
+                    } else {
+                        compactBottomToolbar
+                    }
                 }
             }
             .navigationTitle(usesCompactTimeline ? "" : navigationTitle)
@@ -244,6 +262,9 @@ public struct MobileClipboardBrowserView: View {
                 if isCompact && !store.searchQuery.isEmpty {
                     isSearchPresented = true
                 }
+            }
+            .onChange(of: store.filteredItems.map(\.id)) { _, visibleItemIDs in
+                batchSelectedItemIDs.formIntersection(visibleItemIDs)
             }
             #if canImport(UIKit)
             .navigationBarTitleDisplayMode(.inline)
@@ -413,6 +434,92 @@ public struct MobileClipboardBrowserView: View {
         )
     }
 
+    private var compactSelectionHeader: some View {
+        HStack {
+            if isSelectingItems {
+                Text(String(format: NSLocalizedString("format.selected", comment: ""), batchSelectedItemIDs.count))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button(isSelectingItems ? String(localized: "action.done") : String(localized: "action.select")) {
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    isSelectingItems.toggle()
+                    if !isSelectingItems {
+                        batchSelectedItemIDs.removeAll()
+                    }
+                }
+            }
+            .font(.subheadline.weight(.medium))
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 4)
+        .padding(.bottom, 2)
+    }
+
+    private var compactBatchActionToolbar: some View {
+        HStack(spacing: 14) {
+            Menu {
+                ForEach(store.userPinboards) { pinboard in
+                    Button {
+                        pinBatchSelection(to: pinboard.id)
+                    } label: {
+                        Label {
+                            Text(pinboard.name)
+                        } icon: {
+                            pinboardMenuImage(isSelected: false, color: pinboard.mobileColor)
+                        }
+                    }
+                }
+            } label: {
+                Label("action.pin", systemImage: "pin")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 11)
+                    .background(.regularMaterial, in: Capsule())
+            }
+            .disabled(batchSelectedItemIDs.isEmpty || store.userPinboards.isEmpty)
+            .accessibilityLabel(Text("action.pin_selected_to"))
+
+            Button(role: .destructive) {
+                deleteBatchSelection()
+            } label: {
+                Label("action.delete", systemImage: "trash")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 11)
+                    .background(.regularMaterial, in: Capsule())
+            }
+            .disabled(batchSelectedItemIDs.isEmpty)
+            .accessibilityLabel(Text("action.delete_selected"))
+        }
+        .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+        .padding(.bottom, 4)
+    }
+
+    private func toggleBatchSelection(_ item: ClipboardItem) {
+        if batchSelectedItemIDs.contains(item.id) {
+            batchSelectedItemIDs.remove(item.id)
+        } else {
+            batchSelectedItemIDs.insert(item.id)
+        }
+    }
+
+    private func pinBatchSelection(to pinboardID: UUID) {
+        let orderedItemIDs = store.filteredItems.map(\.id).filter(batchSelectedItemIDs.contains)
+        store.pinItems(orderedItemIDs, to: pinboardID)
+        batchSelectedItemIDs.removeAll()
+        isSelectingItems = false
+    }
+
+    private func deleteBatchSelection() {
+        deletedItemCount = batchSelectedItemIDs.count
+        store.removeItems(Array(batchSelectedItemIDs))
+        batchSelectedItemIDs.removeAll()
+        isSelectingItems = false
+        showsUndoDeleteBanner = true
+    }
+
     private var usesCompactTimeline: Bool {
         horizontalSizeClass == .compact
     }
@@ -550,6 +657,7 @@ public struct MobileClipboardBrowserView: View {
     }
 
     private func deleteItem(_ item: ClipboardItem) {
+        deletedItemCount = 1
         store.removeItem(item.id)
         showsUndoDeleteBanner = true
     }
@@ -1076,6 +1184,8 @@ private struct MobileClipboardTimelineGrid: View {
     let selectedItemID: UUID?
     let pinboards: [Pinboard]
     let selectedScope: PasteScope
+    let isSelectionMode: Bool
+    let batchSelectedItemIDs: Set<UUID>
     let imageDataProvider: @MainActor (ClipboardItem) async -> Data?
     let linkMetadataProvider: @MainActor (ClipboardItem) async -> Void
     let onSelect: (ClipboardItem) -> Void
@@ -1144,21 +1254,41 @@ private struct MobileClipboardTimelineGrid: View {
 
     @ViewBuilder
     private func timelineCard(_ item: ClipboardItem) -> some View {
-        NavigationLink {
-            MobileClipboardItemDetailView(item: item, imageDataProvider: imageDataProvider)
-        } label: {
-            MobileClipboardTimelineCard(
-                item: item,
-                isSelected: false,
-                imageDataProvider: imageDataProvider,
-                linkMetadataProvider: linkMetadataProvider
-            )
+        Group {
+            if isSelectionMode {
+                Button {
+                    onSelect(item)
+                } label: {
+                    MobileClipboardTimelineCard(
+                        item: item,
+                        isSelected: batchSelectedItemIDs.contains(item.id),
+                        showsSelectionBadge: true,
+                        imageDataProvider: imageDataProvider,
+                        linkMetadataProvider: linkMetadataProvider
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(batchSelectedItemIDs.contains(item.id) ? .isSelected : [])
+            } else {
+                NavigationLink {
+                    MobileClipboardItemDetailView(item: item, imageDataProvider: imageDataProvider)
+                } label: {
+                    MobileClipboardTimelineCard(
+                        item: item,
+                        isSelected: false,
+                        showsSelectionBadge: false,
+                        imageDataProvider: imageDataProvider,
+                        linkMetadataProvider: linkMetadataProvider
+                    )
+                }
+                .buttonStyle(.plain)
+                .simultaneousGesture(TapGesture().onEnded {
+                    onSelect(item)
+                })
+            }
         }
-        .buttonStyle(.plain)
-        .simultaneousGesture(TapGesture().onEnded {
-            onSelect(item)
-        })
         .contextMenu {
+            if !isSelectionMode {
             Button {
                 onPreview(item)
             } label: {
@@ -1221,6 +1351,7 @@ private struct MobileClipboardTimelineGrid: View {
                 onDelete(item)
             } label: {
                 Label("action.delete", systemImage: "trash")
+            }
             }
         }
     }
@@ -1296,6 +1427,7 @@ private struct MobileTimelineImage: View {
 private struct MobileClipboardTimelineCard: View {
     let item: ClipboardItem
     let isSelected: Bool
+    let showsSelectionBadge: Bool
     let imageDataProvider: @MainActor (ClipboardItem) async -> Data?
     let linkMetadataProvider: @MainActor (ClipboardItem) async -> Void
     @State private var imageData: Data?
@@ -1310,11 +1442,13 @@ private struct MobileClipboardTimelineCard: View {
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
                 Spacer()
-                Image(systemName: iconName)
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 18, height: 18)
-                    .background(typeColor, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                if !showsSelectionBadge {
+                    Image(systemName: iconName)
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 18, height: 18)
+                        .background(typeColor, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                }
             }
             .padding(.horizontal, 10)
             .padding(.top, 8)
@@ -1386,6 +1520,15 @@ private struct MobileClipboardTimelineCard: View {
         }
         .shadow(color: .black.opacity(0.06), radius: 5, y: 2)
         .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(alignment: .topTrailing) {
+            if showsSelectionBadge {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.headline)
+                    .foregroundStyle(isSelected ? Color.accentColor : Color.white)
+                    .background(Circle().fill(isSelected ? Color.white : Color.black.opacity(0.28)))
+                    .padding(6)
+            }
+        }
         .accessibilityLabel(item.title)
         .task(id: item.id) {
             if item.presentationContentType == .url {

@@ -310,6 +310,8 @@ final class LocalizationResourceTests: XCTestCase {
             "action.paste_pastebuddy_item_as_plain",
             "action.undo_delete_pastebuddy_item",
             "action.pin_selected_to",
+            "action.select",
+            "format.clipboard_items_deleted",
             "label.no_pinboards_available",
             "action.unpin_from_current_pinboard",
             "message.click_for_pastebuddy_menu",
