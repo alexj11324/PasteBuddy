@@ -263,6 +263,9 @@ public struct MobileClipboardBrowserView: View {
                     isSearchPresented = true
                 }
             }
+            .onChange(of: store.filteredItems.map(\.id)) { _, visibleItemIDs in
+                batchSelectedItemIDs.formIntersection(visibleItemIDs)
+            }
             #if canImport(UIKit)
             .navigationBarTitleDisplayMode(.inline)
             #endif
