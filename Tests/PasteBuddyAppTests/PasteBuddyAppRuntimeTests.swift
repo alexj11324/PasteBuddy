@@ -3439,6 +3439,8 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(mobileSource.contains("store.renamePinboard(pinboardID, to: name)"))
         XCTAssertTrue(mobileSource.contains("store.deletePinboard(pinboard.id)"))
         XCTAssertTrue(mobileSource.contains("MobileClipboardTimelineGrid("))
+        XCTAssertTrue(mobileSource.contains("NavigationLink {"))
+        XCTAssertTrue(mobileSource.contains("MobileClipboardItemDetailView(item: item)"))
         XCTAssertTrue(mobileSource.contains("LazyVGrid(columns: columns, spacing: 12)"))
         XCTAssertTrue(mobileSource.contains("compactBottomToolbar"))
         XCTAssertTrue(mobileSource.contains("isSearchPresented = true"))

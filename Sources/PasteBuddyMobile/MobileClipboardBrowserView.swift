@@ -875,8 +875,8 @@ private struct MobileClipboardTimelineGrid: View {
         ScrollView {
             LazyVGrid(columns: columns, spacing: 12) {
                 ForEach(items) { item in
-                    Button {
-                        onSelect(item)
+                    NavigationLink {
+                        MobileClipboardItemDetailView(item: item)
                     } label: {
                         MobileClipboardTimelineCard(
                             item: item,
@@ -885,6 +885,9 @@ private struct MobileClipboardTimelineGrid: View {
                         )
                     }
                     .buttonStyle(.plain)
+                    .simultaneousGesture(TapGesture().onEnded {
+                        onSelect(item)
+                    })
                     .contextMenu {
                         Button {
                             onPreview(item)
