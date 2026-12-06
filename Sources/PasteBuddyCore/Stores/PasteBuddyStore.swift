@@ -41,6 +41,7 @@ public final class PasteBuddyStore {
     }
     public var lastDeletedItem: DeletedClipboardItem?
     public var lastDeletedItems: [DeletedClipboardItem]
+    private var lastDeletionPasteStackItems: [ClipboardItem]
     public var lastDirectPasteResult: DirectPasteResult?
     public var requestedSettingsDestination: MacSettingsDestination?
     public var historyUnlockedAt: Date? {
@@ -169,6 +170,7 @@ public final class PasteBuddyStore {
         self.dateFilter = .any
         self.lastDeletedItem = nil
         self.lastDeletedItems = []
+        self.lastDeletionPasteStackItems = []
         self.lastDirectPasteResult = nil
         self.requestedSettingsDestination = nil
         self.historyUnlockedAt = nil
@@ -1862,6 +1864,7 @@ public final class PasteBuddyStore {
         guard deleteHistoryItemsFromRepository(Array(deletedIDs)) else { return }
         lastDeletedItem = deletedItems.first
         lastDeletedItems = deletedItems
+        lastDeletionPasteStackItems = pasteStackItems
         snapshot.items.removeAll { deletedIDs.contains($0.id) }
         pasteStackItems.removeAll { deletedIDs.contains($0.id) }
         for index in snapshot.pinboards.indices {
@@ -1913,9 +1916,19 @@ public final class PasteBuddyStore {
             }
         }
 
+        if !lastDeletionPasteStackItems.isEmpty {
+            let originalIDs = lastDeletionPasteStackItems.map(\.id)
+            let orderedExistingItems = lastDeletionPasteStackItems.compactMap { originalItem in
+                pasteStackItems.first(where: { $0.id == originalItem.id })
+            }
+            let newItems = pasteStackItems.filter { !originalIDs.contains($0.id) }
+            pasteStackItems = orderedExistingItems + newItems
+        }
+
         let restoredSelectionID = deletedItems.first?.item.id
         self.lastDeletedItem = nil
         self.lastDeletedItems = []
+        lastDeletionPasteStackItems = []
         selectSingleItem(restoredSelectionID)
         if clipboardRepository != nil {
             repositoryNeedsBootstrap = false
