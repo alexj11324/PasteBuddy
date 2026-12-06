@@ -846,6 +846,20 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
                 modifierFlags: [.command]
             )
         )
+        XCTAssertEqual(
+            ClipboardPanelArrowKeyCommand.resolve(
+                keyCode: UInt16(kVK_UpArrow),
+                modifierFlags: [.command]
+            )?.boundary,
+            .first
+        )
+        XCTAssertEqual(
+            ClipboardPanelArrowKeyCommand.resolve(
+                keyCode: UInt16(kVK_DownArrow),
+                modifierFlags: [.command]
+            )?.boundary,
+            .last
+        )
         XCTAssertNil(
             ClipboardPanelArrowKeyCommand.resolve(
                 keyCode: UInt16(kVK_ANSI_A),
@@ -1757,6 +1771,10 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
             XCTAssertTrue(source.contains("selectBoundaryItem(first: false)"))
             XCTAssertTrue(source.contains("openSelectedItem()"))
             XCTAssertTrue(source.contains("NSWorkspace.shared.open(url)"))
+            XCTAssertTrue(source.contains("renameActiveItem()"))
+            XCTAssertTrue(source.contains("editActiveTextItem()"))
+            XCTAssertTrue(source.contains("createTextItem()"))
+            XCTAssertTrue(source.contains("ClipboardItemTextPrompt.newTextItem()"))
             XCTAssertTrue(source.contains("ClipboardPanelSearchInput.accepts(modifiers)"))
             XCTAssertTrue(source.contains("beginSearch(with: keyPress.characters)"))
             XCTAssertTrue(source.contains("ClipboardPanelSearchInput.accepts(characters)"))
