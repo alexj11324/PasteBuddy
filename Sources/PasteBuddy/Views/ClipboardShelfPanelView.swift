@@ -169,7 +169,6 @@ struct ClipboardShelfPanelView: View {
         .background(Color.clear)
         .onAppear {
             shelfScope = store.selectedScope
-            clearContentTypeFilterIfNeeded(for: shelfScope)
             refreshShelfItems()
             isSearchRailPresented = true
             Task { @MainActor in
@@ -930,16 +929,7 @@ struct ClipboardShelfPanelView: View {
     private func setScope(_ scope: PasteScope) {
         guard shelfScope != scope else { return }
         dismissPreparedPreview()
-        clearContentTypeFilterIfNeeded(for: scope)
         shelfScope = scope
-    }
-
-    private func clearContentTypeFilterIfNeeded(for scope: PasteScope) {
-        guard case .pinboard(let pinboardID) = scope,
-              SmartPinboardCategory.allCases.contains(where: {
-                  store.smartPinboard(for: $0)?.id == pinboardID
-              }) else { return }
-        store.contentTypeFilter = nil
     }
 
     private func cyclePinboard(_ direction: PinboardCycleDirection) {

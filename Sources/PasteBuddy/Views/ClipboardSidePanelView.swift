@@ -66,7 +66,6 @@ struct ClipboardSidePanelView: View {
         .background(Color.clear)
         .onAppear {
             sideScope = store.selectedScope
-            clearContentTypeFilterIfNeeded(for: sideScope)
             refreshSideItems()
             Task { @MainActor in
                 await Task.yield()
@@ -796,17 +795,8 @@ struct ClipboardSidePanelView: View {
     private func setSideScope(_ scope: PasteScope) {
         if sideScope != scope {
             dismissPreparedPreview()
-            clearContentTypeFilterIfNeeded(for: scope)
             sideScope = scope
         }
-    }
-
-    private func clearContentTypeFilterIfNeeded(for scope: PasteScope) {
-        guard case .pinboard(let pinboardID) = scope,
-              SmartPinboardCategory.allCases.contains(where: {
-                  store.smartPinboard(for: $0)?.id == pinboardID
-              }) else { return }
-        store.contentTypeFilter = nil
     }
 
     private func cyclePinboard(_ direction: PinboardCycleDirection) {
