@@ -1311,8 +1311,10 @@ private struct MobileClipboardTimelineCard: View {
                     .foregroundStyle(.tertiary)
                 Spacer()
                 Image(systemName: iconName)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(typeColor)
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 18, height: 18)
+                    .background(typeColor, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
             }
             .padding(.horizontal, 10)
             .padding(.top, 8)

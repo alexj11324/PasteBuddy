@@ -3462,6 +3462,7 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(mobileSource.contains("linkFallbackTitle"))
         XCTAssertTrue(mobileSource.contains("url.path.split(separator"))
         XCTAssertTrue(mobileSource.contains("RoundedRectangle(cornerRadius: 14, style: .continuous)"))
+        XCTAssertTrue(mobileSource.contains(".background(typeColor, in: RoundedRectangle(cornerRadius: 5, style: .continuous))"))
         XCTAssertTrue(mobileSource.contains("MobileClipboardTimelineGrid("))
         XCTAssertTrue(mobileSource.contains("NavigationLink {"))
         XCTAssertTrue(mobileSource.contains("MobileClipboardItemDetailView(item: item, imageDataProvider: imageDataProvider)"))
