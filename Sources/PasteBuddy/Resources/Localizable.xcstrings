@@ -10223,6 +10223,22 @@
         }
       }
     },
+    "action.select": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择"
+          }
+        }
+      }
+    },
     "action.share_link_token": {
       "localizations": {
         "en": {
@@ -12165,6 +12181,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "席位：%d"
+          }
+        }
+      }
+    },
+    "format.clipboard_items_deleted": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d clipboard items deleted."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已删除 %d 个剪贴板项目。"
           }
         }
       }
