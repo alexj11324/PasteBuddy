@@ -63,7 +63,9 @@ public enum MobilePasteboardWriter {
         case .url:
             if format == .plainText {
                 UIPasteboard.general.string = ClipboardPlainTextRenderer.plainText(for: item)
-            } else if let text = item.payload.text, !text.isEmpty {
+            } else if let text = item.payload.text,
+                      !text.isEmpty,
+                      text != item.payload.urlString {
                 UIPasteboard.general.string = text
             } else if let value = item.payload.urlString, let url = URL(string: value) {
                 UIPasteboard.general.url = url
