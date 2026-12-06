@@ -24,6 +24,16 @@ public enum ClipboardContentType: String, CaseIterable, Codable, Identifiable, S
         }
     }
 
+    public var stableName: String {
+        switch self {
+        case .text: "Text"
+        case .url: "Link"
+        case .image: "Image"
+        case .file: "File"
+        case .mixed: "Mixed"
+        }
+    }
+
     public var systemImageName: String {
         switch self {
         case .text: "text.alignleft"
@@ -181,6 +191,15 @@ public enum ClipboardFilterKind: String, CaseIterable, Codable, Identifiable, Se
         case .sourceApp: clipboardModelLocalized("label.app", defaultValue: "App")
         case .device: clipboardModelLocalized("label.device", defaultValue: "Device")
         case .date: clipboardModelLocalized("label.date", defaultValue: "Date")
+        }
+    }
+
+    public var stableName: String {
+        switch self {
+        case .contentType: "Type"
+        case .sourceApp: "App"
+        case .device: "Device"
+        case .date: "Date"
         }
     }
 
@@ -1252,7 +1271,7 @@ public struct ClipboardItem: Identifiable, Codable, Equatable, Sendable {
             reuseCategory.displayName,
             sourceAppName,
             deviceName,
-            contentType.displayName,
+            contentType.stableName,
             searchablePayloadText
         ].joined(separator: "\n"))
 
@@ -3989,6 +4008,14 @@ public enum ClipboardDateFilter: String, CaseIterable, Identifiable, Sendable {
         case .any: clipboardModelLocalized("label.any_date", defaultValue: "Any Date")
         case .today: clipboardModelLocalized("label.today", defaultValue: "Today")
         case .last7Days: clipboardModelLocalized("label.last_7_days", defaultValue: "Last 7 Days")
+        }
+    }
+
+    public var stableName: String {
+        switch self {
+        case .any: "Any Date"
+        case .today: "Today"
+        case .last7Days: "Last 7 Days"
         }
     }
 

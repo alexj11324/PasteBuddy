@@ -1427,6 +1427,7 @@ public final class PasteBuddyStore {
                 $0.title.lowercased().contains(normalizedQuery)
                     || $0.subtitle.lowercased().contains(normalizedQuery)
                     || $0.kind.displayName.lowercased().contains(normalizedQuery)
+                    || stableFilterSuggestionText(for: $0).lowercased().contains(normalizedQuery)
             }
         }
         return Array(filteredSuggestions.prefix(max(limit, 0)))
@@ -3938,6 +3939,19 @@ public final class PasteBuddyStore {
         return sourceApps.first { Self.normalizedAppMention($0) == normalizedMention }
             ?? sourceApps.first { Self.normalizedAppMention($0).hasPrefix(normalizedMention) }
             ?? sourceApps.first { Self.normalizedAppMention($0).contains(normalizedMention) }
+    }
+
+    private func stableFilterSuggestionText(for suggestion: ClipboardFilterDescriptor) -> String {
+        let valueName: String
+        switch suggestion.kind {
+        case .contentType:
+            valueName = ClipboardContentType(rawValue: suggestion.value)?.stableName ?? suggestion.value
+        case .date:
+            valueName = ClipboardDateFilter(rawValue: suggestion.value)?.stableName ?? suggestion.value
+        case .sourceApp, .device:
+            valueName = suggestion.value
+        }
+        return "\(suggestion.kind.stableName) \(valueName)"
     }
 
     private func availableFilterSuggestions() -> [ClipboardFilterDescriptor] {
