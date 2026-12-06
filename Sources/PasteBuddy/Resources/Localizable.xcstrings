@@ -14716,6 +14716,22 @@
         }
       }
     },
+    "label.last_7_days": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last 7 Days"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近 7 天"
+          }
+        }
+      }
+    },
     "label.launch_at_login_off": {
       "localizations": {
         "en": {
