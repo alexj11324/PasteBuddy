@@ -2160,6 +2160,18 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertFalse(source.contains("Text(input.title?.isEmpty == false ? input.title! : \"label.untitled\")"))
     }
 
+    func testShareExtensionPreparesPinboardDestinationBeforeSaving() throws {
+        let source = try sourceFileContents("Sources/PasteBuddyShareAction/ShareActionViewController.swift")
+
+        XCTAssertTrue(source.contains("prepareSharedContent()"))
+        XCTAssertTrue(source.contains("preparedInputs = inputs"))
+        XCTAssertTrue(source.contains("pinboardButton.showsMenuAsPrimaryAction = true"))
+        XCTAssertTrue(source.contains("localized(\"label.history_only\")"))
+        XCTAssertTrue(source.contains("mutableInput.preferredPinboardID = selectedPinboardID"))
+        XCTAssertTrue(source.contains("savePreparedContent()"))
+        XCTAssertTrue(source.contains("MobileShareActionImportResult("))
+    }
+
     func testShelfCollectionChipsDoNotRenderItemCounts() throws {
         let source = try sourceFileContents("Sources/PasteBuddy/Views/ClipboardCollectionStrip.swift")
         let chipStart = try XCTUnwrap(source.range(of: "private struct ClipboardCollectionChipLabel"))

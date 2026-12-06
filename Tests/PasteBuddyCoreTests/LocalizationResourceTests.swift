@@ -203,6 +203,8 @@ final class LocalizationResourceTests: XCTestCase {
             "mobile.share_action.import_result_history",
             "mobile.share_action.import_result_history_and_pinboard_one",
             "mobile.share_action.import_result_history_and_pinboard",
+            "mobile.share_action.ready_to_save_one",
+            "mobile.share_action.ready_to_save",
             "label.mobile_setup",
             "action.restore_purchases",
             "label.estimated_history_size",

@@ -20609,6 +20609,38 @@
         }
       }
     },
+    "mobile.share_action.ready_to_save": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready to save %d items."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "准备保存 %d 个项目。"
+          }
+        }
+      }
+    },
+    "mobile.share_action.ready_to_save_one": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready to save %d item."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "准备保存 %d 个项目。"
+          }
+        }
+      }
+    },
     "mobile.share_action.saved_to_history": {
       "localizations": {
         "en": {
