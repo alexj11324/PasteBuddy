@@ -99,10 +99,14 @@ public struct MobileClipboardBrowserView: View {
                     MobileCompactSearchBar(
                         query: $store.searchQuery,
                         isPresented: $isSearchPresented,
-                        showsCancel: usesCompactTimeline
+                        showsCancel: usesCompactTimeline,
+                        filterSummaries: usesCompactTimeline ? store.activeFilterSummaries : [],
+                        onClearFilter: { kind in store.clearFilter(kind) }
                     )
                 }
-                MobileActiveFilterBar(store: store)
+                if !usesCompactTimeline {
+                    MobileActiveFilterBar(store: store)
+                }
 
                 Group {
                     if usesCompactTimeline {
@@ -1143,11 +1147,16 @@ private struct MobileCompactSearchBar: View {
     @Binding var query: String
     @Binding var isPresented: Bool
     let showsCancel: Bool
+    let filterSummaries: [ClipboardFilterDescriptor]
+    let onClearFilter: (ClipboardFilterKind) -> Void
 
     var body: some View {
-        HStack(spacing: 9) {
+        HStack(spacing: 7) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
+            ForEach(filterSummaries) { summary in
+                searchFilterToken(summary)
+            }
             TextField("label.search_clipboard", text: $query)
                 #if canImport(UIKit)
                 .textInputAutocapitalization(.never)
@@ -1176,6 +1185,38 @@ private struct MobileCompactSearchBar: View {
         .padding(.horizontal, 16)
         .padding(.top, 6)
         .padding(.bottom, 4)
+    }
+
+    private func searchFilterToken(_ summary: ClipboardFilterDescriptor) -> some View {
+        HStack(spacing: 4) {
+            Text(compactFilterTitle(for: summary))
+                .font(.caption.weight(.medium))
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Button {
+                onClearFilter(summary.kind)
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityLabel(String(format: NSLocalizedString("format.remove", comment: ""), compactFilterTitle(for: summary)))
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(Color.secondary.opacity(0.14), in: Capsule())
+        .accessibilityLabel(Text(compactFilterTitle(for: summary)))
+    }
+
+    private func compactFilterTitle(for summary: ClipboardFilterDescriptor) -> String {
+        switch summary.kind {
+        case .contentType:
+            ClipboardContentType(rawValue: summary.value)?.displayName ?? summary.value
+        case .date:
+            ClipboardDateFilter(rawValue: summary.value)?.displayName ?? summary.value
+        case .sourceApp, .device:
+            summary.value
+        }
     }
 }
 
