@@ -3459,6 +3459,8 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(mobileSource.contains("store.load()"))
         XCTAssertTrue(mobileSource.contains("store.renamePinboard(pinboardID, to: name)"))
         XCTAssertTrue(mobileSource.contains("store.deletePinboard(pinboard.id)"))
+        XCTAssertTrue(mobileSource.contains("store.moveUserPinboards(fromOffsets: offsets, toOffset: destination)"))
+        XCTAssertTrue(mobileSource.contains("EditButton()"))
         XCTAssertTrue(mobileSource.contains("linkFallbackTitle"))
         XCTAssertTrue(mobileSource.contains("url.path.split(separator"))
         XCTAssertTrue(mobileSource.contains("RoundedRectangle(cornerRadius: 14, style: .continuous)"))
