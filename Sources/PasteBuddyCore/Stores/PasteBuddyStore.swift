@@ -961,17 +961,15 @@ public final class PasteBuddyStore {
     }
 
     public func imageData(for item: ClipboardItem) async -> Data? {
-        if let imageData = item.payload.imageData {
+        let currentItem = snapshot.items.first(where: { $0.id == item.id }) ?? item
+        if let imageData = currentItem.payload.imageData {
             return imageData
-        }
-        if let snapshotImageData = snapshot.items.first(where: { $0.id == item.id })?.payload.imageData {
-            return snapshotImageData
         }
         guard let repositorySyncActor else {
             return nil
         }
         do {
-            return try await repositorySyncActor.imageData(for: item)
+            return try await repositorySyncActor.imageData(for: currentItem)
         } catch {
             lastErrorMessage = error.localizedDescription
             return nil
@@ -1646,7 +1644,6 @@ public final class PasteBuddyStore {
         save()
     }
 
-    #if os(macOS)
     public func enrichLinkPreviewMetadataIfNeeded(for item: ClipboardItem) async {
         guard snapshot.settingsBehavior.generateLinkPreviews,
               snapshot.privacy.captureImages,
@@ -1694,7 +1691,6 @@ public final class PasteBuddyStore {
             onLinkPreviewMetadataEnriched?(currentItem)
         }
     }
-    #endif
 
     @discardableResult
     public func createPinboard(named name: String = "New Pinboard", colorHex: String = "#7C9A92") -> Pinboard {

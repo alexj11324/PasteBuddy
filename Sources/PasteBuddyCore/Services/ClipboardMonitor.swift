@@ -1,7 +1,12 @@
-#if os(macOS)
-import AppKit
 import Foundation
 import LinkPresentation
+#if os(macOS)
+import AppKit
+#elseif canImport(UIKit)
+import UIKit
+#endif
+
+#if os(macOS)
 
 @MainActor
 public final class ClipboardMonitor {
@@ -405,6 +410,7 @@ public final class ClipboardMonitor {
             .nilIfEmpty
     }
 }
+#endif
 
 public struct ClipboardLinkPreviewMetadata: Sendable {
     public var title: String?
@@ -471,11 +477,20 @@ public enum ClipboardLinkMetadataFetcher {
 private extension NSItemProvider {
     @MainActor
     func pasteBuddyPNGData() async -> Data? {
-        await withCheckedContinuation { continuation in
+        #if os(macOS)
+        return await withCheckedContinuation { continuation in
             loadObject(ofClass: NSImage.self) { object, _ in
                 continuation.resume(returning: (object as? NSImage)?.pasteBuddyPNGData())
             }
         }
+        #elseif canImport(UIKit)
+        return await withCheckedContinuation { continuation in
+            loadObject(ofClass: UIImage.self) { object, _ in
+                continuation.resume(returning: (object as? UIImage)?.pngData())
+            }
+        }
+        #else
+        return nil
+        #endif
     }
 }
-#endif

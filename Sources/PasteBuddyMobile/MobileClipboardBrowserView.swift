@@ -106,6 +106,9 @@ public struct MobileClipboardBrowserView: View {
                             pinboards: store.snapshot.pinboards,
                             selectedScope: store.selectedScope,
                             imageDataProvider: store.imageData,
+                            linkMetadataProvider: { item in
+                                await store.enrichLinkPreviewMetadataIfNeeded(for: item)
+                            },
                             onSelect: { item in
                                 store.selectSingleItem(item.id)
                             },
@@ -980,6 +983,7 @@ private struct MobileClipboardTimelineGrid: View {
     let pinboards: [Pinboard]
     let selectedScope: PasteScope
     let imageDataProvider: @MainActor (ClipboardItem) async -> Data?
+    let linkMetadataProvider: @MainActor (ClipboardItem) async -> Void
     let onSelect: (ClipboardItem) -> Void
     let onPreview: (ClipboardItem) -> Void
     let onCopy: (ClipboardItem, PasteFormat) -> Void
@@ -1052,7 +1056,8 @@ private struct MobileClipboardTimelineGrid: View {
             MobileClipboardTimelineCard(
                 item: item,
                 isSelected: false,
-                imageDataProvider: imageDataProvider
+                imageDataProvider: imageDataProvider,
+                linkMetadataProvider: linkMetadataProvider
             )
         }
         .buttonStyle(.plain)
@@ -1149,6 +1154,7 @@ private struct MobileClipboardTimelineCard: View {
     let item: ClipboardItem
     let isSelected: Bool
     let imageDataProvider: @MainActor (ClipboardItem) async -> Data?
+    let linkMetadataProvider: @MainActor (ClipboardItem) async -> Void
     @State private var imageData: Data?
 
     var body: some View {
@@ -1173,6 +1179,23 @@ private struct MobileClipboardTimelineCard: View {
                 MobileTimelineImage(data: imageData)
                     .frame(height: 92)
                     .clipped()
+
+                if item.presentationContentType == .url {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.title)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                        if let linkDisplayURL {
+                            Text(linkDisplayURL)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 10)
+                    .padding(.top, 6)
+                }
             } else {
                 timelineContentText
                     .foregroundStyle(.primary)
@@ -1184,7 +1207,7 @@ private struct MobileClipboardTimelineCard: View {
 
             Spacer(minLength: 6)
 
-            if item.sourceAppName != "PasteBuddy" {
+            if item.sourceAppName != "PasteBuddy", item.presentationContentType != .url {
                 Text(item.sourceAppName)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -1206,7 +1229,13 @@ private struct MobileClipboardTimelineCard: View {
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityLabel(item.title)
         .task(id: item.id) {
-            guard item.presentationContentType == .image || item.visualPreview.prefersImageThumbnail else { return }
+            if item.presentationContentType == .url {
+                await linkMetadataProvider(item)
+            }
+            let shouldLoadImage = item.presentationContentType == .image
+                || item.visualPreview.prefersImageThumbnail
+                || item.presentationContentType == .url
+            guard shouldLoadImage else { return }
             imageData = await imageDataProvider(item)
         }
     }
@@ -1221,6 +1250,19 @@ private struct MobileClipboardTimelineCard: View {
         let remainder = lines.dropFirst().joined(separator: "\n")
         return Text(String(firstLine)).font(.subheadline.weight(.semibold))
             + Text("\n" + remainder).font(.caption)
+    }
+
+    private var linkDisplayURL: String? {
+        guard let urlString = item.payload.presentationURLString,
+              let url = URL(string: urlString),
+              let host = url.host() else {
+            return item.payload.presentationURLString
+        }
+        var display = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        if url.path != "/" {
+            display += url.path
+        }
+        return display
     }
 
     private var cardBackground: Color {
