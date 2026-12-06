@@ -1402,6 +1402,7 @@ public final class PasteBuddyStore {
     }
 
     public func applyFilterSuggestion(_ suggestion: ClipboardFilterDescriptor) {
+        searchQuery = ""
         switch suggestion.kind {
         case .contentType:
             contentTypeFilter = ClipboardContentType(rawValue: suggestion.value)

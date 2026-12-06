@@ -1141,7 +1141,6 @@ private struct MobileFilterSuggestionRow: View {
                     ForEach(suggestions) { suggestion in
                         Button {
                             store.applyFilterSuggestion(suggestion)
-                            store.searchQuery = ""
                         } label: {
                             Label(filterSuggestionTitle(for: suggestion), systemImage: suggestion.systemImageName)
                                 .font(.caption.weight(.medium))
