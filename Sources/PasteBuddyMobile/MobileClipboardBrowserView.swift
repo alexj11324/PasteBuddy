@@ -116,6 +116,9 @@ public struct MobileClipboardBrowserView: View {
                         onClearFilter: { kind in store.clearFilter(kind) }
                     )
                 }
+                if usesCompactTimeline && isSearchPresented {
+                    MobileFilterSuggestionRow(store: store)
+                }
                 if !usesCompactTimeline || (!isSearchPresented && store.searchQuery.isEmpty) {
                     MobileActiveFilterBar(store: store)
                 }
@@ -1123,6 +1126,46 @@ private struct MobilePreviewNavigation: View {
                         }
                     }
                 }
+        }
+    }
+}
+
+private struct MobileFilterSuggestionRow: View {
+    @Bindable var store: PasteBuddyStore
+
+    var body: some View {
+        let suggestions = store.filterSuggestions(matching: store.searchQuery, limit: 12)
+        if !suggestions.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(suggestions) { suggestion in
+                        Button {
+                            store.applyFilterSuggestion(suggestion)
+                            store.searchQuery = ""
+                        } label: {
+                            Label(filterSuggestionTitle(for: suggestion), systemImage: suggestion.systemImageName)
+                                .font(.caption.weight(.medium))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 7)
+                                .background(.regularMaterial, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 4)
+            }
+        }
+    }
+
+    private func filterSuggestionTitle(for suggestion: ClipboardFilterDescriptor) -> String {
+        switch suggestion.kind {
+        case .contentType:
+            ClipboardContentType(rawValue: suggestion.value)?.displayName ?? suggestion.value
+        case .date:
+            ClipboardDateFilter(rawValue: suggestion.value)?.displayName ?? suggestion.value
+        case .sourceApp, .device:
+            suggestion.value
         }
     }
 }
