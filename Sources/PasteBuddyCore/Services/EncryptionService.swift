@@ -104,7 +104,6 @@ public final class KeychainKeyMaterialStore: EncryptionKeyMaterialStore, @unchec
             ? kSecAttrAccessibleAfterFirstUnlock
             : kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         addQuery[kSecValueData as String] = keyData
-        addQuery[kSecUseAuthenticationUI as String] = kSecUseAuthenticationUISkip
 
         let addStatus = SecItemAdd(addQuery as CFDictionary, nil)
         if addStatus == errSecDuplicateItem {
@@ -325,7 +324,6 @@ public final class SecureEnclaveWrappedKeyStore: EncryptionKeyMaterialStore, @un
         var addQuery = wrappedKeyQuery()
         addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         addQuery[kSecValueData as String] = data
-        addQuery[kSecUseAuthenticationUI as String] = kSecUseAuthenticationUISkip
 
         let status = SecItemAdd(addQuery as CFDictionary, nil)
         if status == errSecDuplicateItem {
@@ -406,6 +404,18 @@ public final class EncryptionService: @unchecked Sendable {
             account: account,
             keyID: keyID,
             keyMaterialStore: SecureEnclaveWrappedKeyStore(service: service, account: account)
+        )
+    }
+
+    public static func appGroupShared() -> EncryptionService {
+        EncryptionService(
+            keyMaterialStore: KeychainKeyMaterialStore(
+                service: "com.pastebuddy.encryption",
+                account: "primary-store-key",
+                accessGroup: Bundle.main.object(
+                    forInfoDictionaryKey: "PasteBuddyKeychainAccessGroup"
+                ) as? String
+            )
         )
     }
 

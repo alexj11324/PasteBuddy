@@ -486,6 +486,7 @@ public final class PasteBuddyStore {
             diskStore.storageMode = snapshotToSave.security.storageMode
             try diskStore.save(snapshotToPersist)
         } catch {
+            NSLog("PasteBuddy snapshot save failed: %@", error.localizedDescription)
             if clipboardRepository != nil {
                 repositoryWriteFailed = true
                 repositorySyncedDataRevision = nil

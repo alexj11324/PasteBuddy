@@ -25,14 +25,17 @@ public final class EncryptedSnapshotStore: @unchecked Sendable {
     public var storageMode: SnapshotStorageMode
     public private(set) var lastLoadedStorageMode: SnapshotStorageMode?
     private let encryptionService: EncryptionService
+    private let legacyEncryptionService: EncryptionService?
 
     public init(
         fileURL: URL,
         encryptionService: EncryptionService = EncryptionService(),
+        legacyEncryptionService: EncryptionService? = nil,
         storageMode: SnapshotStorageMode = .encrypted
     ) {
         self.fileURL = fileURL
         self.encryptionService = encryptionService
+        self.legacyEncryptionService = legacyEncryptionService
         self.storageMode = storageMode
     }
 
@@ -91,6 +94,8 @@ public final class EncryptedSnapshotStore: @unchecked Sendable {
         let directory = containerURL.appendingPathComponent("PasteBuddy", isDirectory: true)
         return EncryptedSnapshotStore(
             fileURL: directory.appendingPathComponent(filename),
+            encryptionService: .appGroupShared(),
+            legacyEncryptionService: EncryptionService(),
             storageMode: .encrypted
         )
     }
@@ -147,6 +152,17 @@ public final class EncryptedSnapshotStore: @unchecked Sendable {
             snapshot.security.storageMode = .encrypted
             return snapshot
         } catch {
+            if let legacyEncryptionService,
+               var legacySnapshot = try? legacyEncryptionService.decrypt(PasteBuddySnapshot.self, from: envelope) {
+                lastLoadedStorageMode = .encrypted
+                legacySnapshot.security.storageMode = .encrypted
+                do {
+                    try save(legacySnapshot)
+                } catch {
+                    throw SnapshotStoreError.legacyMigrationFailed(error)
+                }
+                return legacySnapshot
+            }
             throw SnapshotStoreError.unreadableStore(error)
         }
     }
