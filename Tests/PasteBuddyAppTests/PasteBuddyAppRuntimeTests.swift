@@ -846,6 +846,20 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
                 modifierFlags: [.command]
             )
         )
+        XCTAssertEqual(
+            ClipboardPanelArrowKeyCommand.resolve(
+                keyCode: UInt16(kVK_UpArrow),
+                modifierFlags: [.command]
+            )?.boundary,
+            .first
+        )
+        XCTAssertEqual(
+            ClipboardPanelArrowKeyCommand.resolve(
+                keyCode: UInt16(kVK_DownArrow),
+                modifierFlags: [.command]
+            )?.boundary,
+            .last
+        )
         XCTAssertNil(
             ClipboardPanelArrowKeyCommand.resolve(
                 keyCode: UInt16(kVK_ANSI_A),
@@ -1752,6 +1766,15 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
             XCTAssertTrue(source.contains("private func handlePanelArrowKey(_ request: ClipboardPanelArrowKeyRequest)"))
             XCTAssertTrue(source.contains("selectOffset(request.command.offset)"))
             XCTAssertFalse(source.contains(".onMoveCommand(perform: moveSelection)"))
+            XCTAssertTrue(source.contains("selectAllRenderedItems()"))
+            XCTAssertTrue(source.contains("selectBoundaryItem(first: true)"))
+            XCTAssertTrue(source.contains("selectBoundaryItem(first: false)"))
+            XCTAssertTrue(source.contains("openSelectedItem()"))
+            XCTAssertTrue(source.contains("NSWorkspace.shared.open(url)"))
+            XCTAssertTrue(source.contains("renameActiveItem()"))
+            XCTAssertTrue(source.contains("editActiveTextItem()"))
+            XCTAssertTrue(source.contains("createTextItem()"))
+            XCTAssertTrue(source.contains("ClipboardItemTextPrompt.newTextItem()"))
             XCTAssertTrue(source.contains("ClipboardPanelSearchInput.accepts(modifiers)"))
             XCTAssertTrue(source.contains("beginSearch(with: keyPress.characters)"))
             XCTAssertTrue(source.contains("ClipboardPanelSearchInput.accepts(characters)"))
@@ -2135,6 +2158,20 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(source.contains("Text(displayTitle)"))
         XCTAssertTrue(source.contains("PasteBuddyLocalization.string(\"label.untitled\", defaultValue: \"Untitled\")"))
         XCTAssertFalse(source.contains("Text(input.title?.isEmpty == false ? input.title! : \"label.untitled\")"))
+    }
+
+    func testShareExtensionPreparesPinboardDestinationBeforeSaving() throws {
+        let source = try sourceFileContents("Sources/PasteBuddyShareAction/ShareActionViewController.swift")
+
+        XCTAssertTrue(source.contains("prepareSharedContent()"))
+        XCTAssertTrue(source.contains("preparedInputs = inputs"))
+        XCTAssertTrue(source.contains("pinboardButton.showsMenuAsPrimaryAction = true"))
+        XCTAssertTrue(source.contains("localized(\"label.history_only\")"))
+        XCTAssertTrue(source.contains("store.load()"))
+        XCTAssertTrue(source.contains("mutableInput.preferredPinboardID = selectedPinboardID"))
+        XCTAssertTrue(source.contains("savePreparedContent()"))
+        XCTAssertTrue(source.contains("retryButton.isHidden = false\n        cancelButton.isHidden = false"))
+        XCTAssertTrue(source.contains("MobileShareActionImportResult("))
     }
 
     func testShelfCollectionChipsDoNotRenderItemCounts() throws {
@@ -3412,9 +3449,39 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(mobileSource.contains("store.updateTextItem(item.id, to: text)"))
         XCTAssertTrue(mobileSource.contains("store.undoLastDeletion()"))
         XCTAssertTrue(mobileSource.contains("label.new_pinboard"))
-        XCTAssertTrue(mobileSource.contains("store.createPinboard(named: name)"))
+        XCTAssertTrue(mobileSource.contains("pinboardEditorRoute = MobilePinboardEditorRoute(id: UUID(), pinboardID: nil)"))
+        XCTAssertTrue(mobileSource.contains("store.createPinboard(named: name, colorHex: colorHex)"))
+        XCTAssertTrue(mobileSource.contains("store.updatePinboardColor(pinboardID, to: colorHex)"))
+        XCTAssertTrue(mobileSource.contains("colorPalette"))
+        XCTAssertTrue(mobileSource.contains("pinboardMenuImage"))
+        XCTAssertTrue(mobileSource.contains("let onSave: (String?, String?) -> Void"))
+        XCTAssertTrue(mobileSource.contains("guard name != nil || colorHex != nil else { return }"))
+        XCTAssertTrue(mobileSource.contains("store.load()"))
         XCTAssertTrue(mobileSource.contains("store.renamePinboard(pinboardID, to: name)"))
         XCTAssertTrue(mobileSource.contains("store.deletePinboard(pinboard.id)"))
+        XCTAssertTrue(mobileSource.contains("linkFallbackTitle"))
+        XCTAssertTrue(mobileSource.contains("url.path.split(separator"))
+        XCTAssertTrue(mobileSource.contains("RoundedRectangle(cornerRadius: 14, style: .continuous)"))
+        XCTAssertTrue(mobileSource.contains(".background(typeColor, in: RoundedRectangle(cornerRadius: 5, style: .continuous))"))
+        XCTAssertTrue(mobileSource.contains("MobileClipboardTimelineGrid("))
+        XCTAssertTrue(mobileSource.contains("NavigationLink {"))
+        XCTAssertTrue(mobileSource.contains("MobileClipboardItemDetailView(item: item, imageDataProvider: imageDataProvider)"))
+        XCTAssertTrue(mobileSource.contains("masonryColumn(items: columnItems"))
+        XCTAssertTrue(mobileSource.contains("compactBottomToolbar"))
+        XCTAssertTrue(mobileSource.contains("!store.searchQuery.isEmpty"))
+        XCTAssertTrue(mobileSource.contains(".onChange(of: usesCompactTimeline)"))
+        XCTAssertTrue(mobileSource.contains("isSearchPresented = true"))
+        XCTAssertTrue(mobileSource.contains("MobileNewTextItemView"))
+        XCTAssertTrue(mobileSource.contains("createTextItem(text)"))
+        XCTAssertTrue(mobileSource.contains("store.addManualItem(item)"))
+        XCTAssertTrue(mobileSource.contains("imageDataProvider: store.imageData"))
+        XCTAssertTrue(mobileSource.contains("linkMetadataProvider"))
+        XCTAssertTrue(mobileSource.contains("MobileDetailImage(data: imageData)"))
+        XCTAssertTrue(mobileSource.contains("imageData = nil"))
+        XCTAssertTrue(mobileSource.contains("await store.enrichLinkPreviewMetadataIfNeeded(for: item)"))
+        XCTAssertTrue(mobileSource.contains("item.payload.text.flatMap"))
+        XCTAssertTrue(mobileSource.contains("content.split(separator: \"\\n\""))
+        XCTAssertTrue(mobileSource.contains("Image(uiImage: image)"))
         XCTAssertFalse(source.contains("localized(\"action.paste_stack\")"))
         XCTAssertTrue(source.contains("case .smart(let category):"))
         XCTAssertTrue(source.contains("case .pinboard(let id):"))
@@ -3472,6 +3539,14 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         let promptSource = try sourceFileContents("Sources/PasteBuddy/Views/NewPinboardNamePrompt.swift")
         XCTAssertTrue(promptSource.contains("NSAlert()"))
         XCTAssertTrue(promptSource.contains("alert.runModal()"))
+        XCTAssertTrue(promptSource.contains("PinboardColorPalette"))
+        XCTAssertTrue(promptSource.contains("colorHex: palette.selectedHex"))
+        XCTAssertFalse(promptSource.contains("NSColorWell"))
+        XCTAssertTrue(shelfSource.contains("colorHex: pinboard.colorHex"))
+        XCTAssertTrue(source.contains("colorHex: pinboard.colorHex"))
+        let stripSource = try sourceFileContents("Sources/PasteBuddy/Views/ClipboardCollectionStrip.swift")
+        XCTAssertTrue(stripSource.contains("Circle()"))
+        XCTAssertTrue(stripSource.contains("itemWidth(for: model.title, colorHex: model.colorHex)"))
     }
 
     func testSwiftUIShelfCollectionHasNoAppKitCollectionBridge() throws {
@@ -3542,7 +3617,6 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(sideSource.contains("ClipboardPanelHistoryLoadingPolicy.initialPageSize"))
         XCTAssertFalse(shelfSource.contains("store.fullFilteredItems(for: shelfScope)"))
         XCTAssertFalse(sideSource.contains("store.fullFilteredItems(for: sideScope)"))
-        XCTAssertFalse(sideSource.contains("totalCount: items.count"))
         for source in [shelfSource, sideSource] {
             XCTAssertFalse(source.contains("renderLimit"))
             XCTAssertFalse(source.contains("overflowCount"))

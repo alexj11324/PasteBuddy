@@ -1,6 +1,12 @@
 import CoreTransferable
 import PasteBuddyCore
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
+#if canImport(AppKit)
+import AppKit
+#endif
 import UniformTypeIdentifiers
 #if os(iOS) && canImport(VisionKit)
 import VisionKit
@@ -15,6 +21,9 @@ public struct MobileClipboardBrowserView: View {
     @State private var editRoute: MobileItemActionRoute?
     @State private var showsUndoDeleteBanner = false
     @State private var pinboardEditorRoute: MobilePinboardEditorRoute?
+    @State private var showsNewTextEditor = false
+    @State private var isSearchPresented = false
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     public init(store: PasteBuddyStore, irohSync: IrohClipboardSyncService? = nil) {
         self.store = store
@@ -80,9 +89,51 @@ public struct MobileClipboardBrowserView: View {
             .navigationTitle("brand.pastebuddy")
         } content: {
             VStack(spacing: 0) {
+                if !usesCompactTimeline || isSearchPresented || !store.searchQuery.isEmpty {
+                    MobileCompactSearchBar(
+                        query: $store.searchQuery,
+                        isPresented: $isSearchPresented,
+                        showsCancel: usesCompactTimeline
+                    )
+                }
                 MobileActiveFilterBar(store: store)
 
-                List(store.filteredItems, selection: itemSelectionBinding) { item in
+                Group {
+                    if usesCompactTimeline {
+                        MobileClipboardTimelineGrid(
+                            items: store.filteredItems,
+                            selectedItemID: store.selectedItemID,
+                            pinboards: store.snapshot.pinboards,
+                            selectedScope: store.selectedScope,
+                            imageDataProvider: store.imageData,
+                            linkMetadataProvider: { item in
+                                await store.enrichLinkPreviewMetadataIfNeeded(for: item)
+                            },
+                            onSelect: { item in
+                                store.selectSingleItem(item.id)
+                            },
+                            onPreview: { item in
+                                previewRoute = MobilePreviewRoute(id: item.id)
+                            },
+                            onCopy: { item, format in
+                                MobilePasteboardWriter.copy(item, format: format)
+                            },
+                            onRename: { item in
+                                renameRoute = MobileItemActionRoute(id: item.id)
+                            },
+                            onEdit: { item in
+                                editRoute = MobileItemActionRoute(id: item.id)
+                            },
+                            onPin: { item, pinboardID in
+                                store.pinItem(item.id, to: pinboardID)
+                            },
+                            onUnpin: { item, pinboardID in
+                                store.removeItem(item.id, fromPinboard: pinboardID)
+                            },
+                            onDelete: deleteItem
+                        )
+                    } else {
+                        List(store.filteredItems, selection: itemSelectionBinding) { item in
                     MobileClipboardItemRow(item: item)
                         .tag(Optional(item.id))
                         .draggable(MobilePinboardItemDragPayload(ids: [item.id]))
@@ -161,6 +212,8 @@ public struct MobileClipboardBrowserView: View {
                             }
                         }
                 }
+                    }
+                }
                 .overlay(alignment: .bottom) {
                     if showsUndoDeleteBanner, store.canUndoDelete {
                         HStack(spacing: 10) {
@@ -181,20 +234,72 @@ public struct MobileClipboardBrowserView: View {
                     }
                 }
             }
-            .navigationTitle(navigationTitle)
-            .searchable(text: $store.searchQuery, prompt: "Search clipboard")
-            .searchSuggestions {
-                ForEach(store.filterSuggestions) { suggestion in
-                    Button {
-                        store.applyFilterSuggestion(suggestion)
-                    } label: {
-                        Label(suggestion.title, systemImage: suggestion.systemImageName)
-                    }
+            .safeAreaInset(edge: .bottom) {
+                if usesCompactTimeline {
+                    compactBottomToolbar
                 }
             }
+            .navigationTitle(usesCompactTimeline ? "" : navigationTitle)
+            .onChange(of: usesCompactTimeline) { _, isCompact in
+                if isCompact && !store.searchQuery.isEmpty {
+                    isSearchPresented = true
+                }
+            }
+            #if canImport(UIKit)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
                 ToolbarItemGroup {
-                    Menu {
+                    if usesCompactTimeline {
+                        Menu {
+                            Menu("label.filters") {
+                                Picker("label.type", selection: $store.contentTypeFilter) {
+                                    Text("label.any_type").tag(nil as ClipboardContentType?)
+                                    ForEach(ClipboardContentType.allCases) { type in
+                                        Text(type.displayName).tag(Optional(type))
+                                    }
+                                }
+                                Picker("label.date", selection: $store.dateFilter) {
+                                    ForEach(ClipboardDateFilter.allCases) { filter in
+                                        Text(filter.displayName).tag(filter)
+                                    }
+                                }
+                                Picker("label.source_app", selection: $store.sourceAppFilter) {
+                                    Text("label.any_app").tag(nil as String?)
+                                    ForEach(store.availableSourceApps, id: \.self) { app in
+                                        Text(app).tag(Optional(app))
+                                    }
+                                }
+                                Picker("label.device", selection: $store.deviceFilter) {
+                                    Text("label.any_device").tag(nil as String?)
+                                    ForEach(store.availableDevices, id: \.self) { device in
+                                        Text(device).tag(Optional(device))
+                                    }
+                                }
+                                Button("action.clear_filters") {
+                                    store.clearFilters()
+                                }
+                                .disabled(!store.hasActiveFilters)
+                            }
+                            if let selectedItem {
+                                Button {
+                                    previewRoute = MobilePreviewRoute(id: selectedItem.id)
+                                } label: {
+                                    Label("label.full_screen_preview", systemImage: "rectangle.expand.vertical")
+                                }
+                            }
+                            if case .pinboard(let pinboardID) = store.selectedScope {
+                                Button {
+                                    sharingRoute = MobilePinboardSharingRoute(id: pinboardID)
+                                } label: {
+                                    Label("action.share_pinboard", systemImage: "person.2.badge.plus")
+                                }
+                            }
+                        } label: {
+                            Label("label.more_actions", systemImage: "ellipsis.circle")
+                        }
+                    } else {
+                        Menu {
                         Picker("label.type", selection: $store.contentTypeFilter) {
                             Text("label.any_type").tag(nil as ClipboardContentType?)
                             ForEach(ClipboardContentType.allCases) { type in
@@ -228,6 +333,12 @@ public struct MobileClipboardBrowserView: View {
                         Label("label.filters", systemImage: "line.3.horizontal.decrease.circle")
                     }
 
+                    Button {
+                        addCurrentClipboard()
+                    } label: {
+                        Label("action.add_current_clipboard", systemImage: "plus.rectangle.on.rectangle")
+                    }
+
                     if let selectedItem {
                         Button {
                             previewRoute = MobilePreviewRoute(id: selectedItem.id)
@@ -243,11 +354,12 @@ public struct MobileClipboardBrowserView: View {
                             Label("action.share_pinboard", systemImage: "person.2.badge.plus")
                         }
                     }
+                    }
                 }
             }
         } detail: {
             if let selectedItem {
-                MobileClipboardItemDetailView(item: selectedItem)
+                MobileClipboardItemDetailView(item: selectedItem, imageDataProvider: store.imageData)
             } else {
                 ContentUnavailableView("label.select_an_item", systemImage: "doc.on.clipboard")
             }
@@ -274,15 +386,167 @@ public struct MobileClipboardBrowserView: View {
                 pinboard: route.pinboardID.flatMap { id in
                     store.userPinboards.first { $0.id == id }
                 }
-            ) { name in
+            ) { name, colorHex in
                 if let pinboardID = route.pinboardID {
-                    store.renamePinboard(pinboardID, to: name)
-                } else {
-                    _ = store.createPinboard(named: name)
+                    guard name != nil || colorHex != nil else { return }
+                    store.load()
+                    if let name {
+                        store.renamePinboard(pinboardID, to: name)
+                    }
+                    if let colorHex {
+                        store.updatePinboardColor(pinboardID, to: colorHex)
+                    }
+                } else if let name, let colorHex {
+                    _ = store.createPinboard(named: name, colorHex: colorHex)
                 }
             }
         }
-        .mobilePreviewPresentation(previewRoute: $previewRoute, itemProvider: clipboardItem)
+        .sheet(isPresented: $showsNewTextEditor) {
+            MobileNewTextItemView { text in
+                createTextItem(text)
+            }
+        }
+        .mobilePreviewPresentation(
+            previewRoute: $previewRoute,
+            itemProvider: clipboardItem,
+            imageDataProvider: store.imageData
+        )
+    }
+
+    private var usesCompactTimeline: Bool {
+        horizontalSizeClass == .compact
+    }
+
+    private var compactBottomToolbar: some View {
+        HStack {
+            Button {
+                isSearchPresented = true
+            } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(width: 44, height: 44)
+                    .background(.regularMaterial, in: Circle())
+                    .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+            }
+            .accessibilityLabel(Text("label.search"))
+
+            Spacer()
+
+            Menu {
+                Button {
+                    store.selectedScope = .history
+                } label: {
+                    Label("label.history", systemImage: store.selectedScope == .history ? "checkmark" : "clock.arrow.circlepath")
+                }
+                Button {
+                    store.selectedScope = .pasteStack
+                } label: {
+                    Label("action.paste_stack", systemImage: store.selectedScope == .pasteStack ? "checkmark" : "tray")
+                }
+                if !store.userPinboards.isEmpty {
+                    Divider()
+                    ForEach(store.userPinboards) { pinboard in
+                        Button {
+                            store.selectedScope = .pinboard(pinboard.id)
+                        } label: {
+                            Label {
+                                Text(pinboard.name)
+                            } icon: {
+                                pinboardMenuImage(
+                                    isSelected: store.selectedScope == .pinboard(pinboard.id),
+                                    color: pinboard.mobileColor
+                                )
+                            }
+                        }
+                    }
+                }
+                Divider()
+                Button {
+                    pinboardEditorRoute = MobilePinboardEditorRoute(id: UUID(), pinboardID: nil)
+                } label: {
+                    Label("label.new_pinboard", systemImage: "plus")
+                }
+            } label: {
+                HStack(spacing: 7) {
+                    if let selectedPinboard {
+                        Circle()
+                            .fill(selectedPinboard.mobileColor)
+                            .frame(width: 9, height: 9)
+                    } else {
+                        Image(systemName: scopeToolbarIcon)
+                            .font(.subheadline)
+                    }
+                    Text(navigationTitle)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                    Image(systemName: "chevron.down")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.tertiary)
+                }
+                .padding(.horizontal, 15)
+                .padding(.vertical, 10)
+                .background(.regularMaterial, in: Capsule())
+                .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+            }
+
+            Spacer()
+
+            Menu {
+                Button {
+                    addCurrentClipboard()
+                } label: {
+                    Label("action.add_current_clipboard", systemImage: "plus.rectangle.on.rectangle")
+                }
+                Button {
+                    showsNewTextEditor = true
+                } label: {
+                    Label("label.new_text_item", systemImage: "square.and.pencil")
+                }
+            } label: {
+                Image(systemName: "plus")
+                    .font(.headline.weight(.semibold))
+                    .frame(width: 44, height: 44)
+                    .background(.regularMaterial, in: Circle())
+                    .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+            }
+            .accessibilityLabel(Text("action.add_item_or_pinboard"))
+        }
+        .padding(.horizontal, 28)
+        .padding(.bottom, 4)
+    }
+
+    private var selectedPinboard: Pinboard? {
+        guard case .pinboard(let id) = store.selectedScope else { return nil }
+        return store.snapshot.pinboards.first { $0.id == id }
+    }
+
+    private var scopeToolbarIcon: String {
+        switch store.selectedScope {
+        case .history:
+            "clock.arrow.circlepath"
+        case .pasteStack:
+            "tray"
+        case .pinboard:
+            "pin"
+        }
+    }
+
+    private func addCurrentClipboard() {
+        if let item = MobilePasteboardWriter.currentClipboardItem() {
+            store.addCapturedItem(item)
+        }
+    }
+
+    private func createTextItem(_ text: String) {
+        store.selectedScope = .history
+        let item = ClipboardItem(
+            sourceAppName: "PasteBuddy",
+            deviceName: PasteBuddyStore.defaultDeviceName,
+            contentType: .text,
+            title: text.singleLinePreview,
+            payload: ClipboardPayload(text: text)
+        )
+        store.addManualItem(item)
     }
 
     private func deleteItem(_ item: ClipboardItem) {
@@ -291,7 +555,13 @@ public struct MobileClipboardBrowserView: View {
     }
 
     private func pinboardLabel(_ pinboard: Pinboard) -> some View {
-        Label(pinboard.name, systemImage: "pin")
+        Label {
+            Text(pinboard.name)
+        } icon: {
+            Circle()
+                .fill(pinboard.mobileColor)
+                .frame(width: 10, height: 10)
+        }
             .tag(PasteScope.pinboard(pinboard.id))
             .dropDestination(for: MobilePinboardItemDragPayload.self) { payloads, _ in
                 let itemIDs = payloads.flatMap(\.ids)
@@ -364,20 +634,57 @@ private struct MobilePinboardEditorRoute: Identifiable {
 
 private struct MobilePinboardEditorView: View {
     let pinboard: Pinboard?
-    let onSave: (String) -> Void
+    let onSave: (String?, String?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
+    @State private var colorHex: String
 
-    init(pinboard: Pinboard?, onSave: @escaping (String) -> Void) {
+    private let colorPalette = [
+        (hex: "#FF3B30", labelKey: "label.color_red"),
+        (hex: "#FF9500", labelKey: "label.color_orange"),
+        (hex: "#FFCC00", labelKey: "label.color_yellow"),
+        (hex: "#34C759", labelKey: "label.color_green"),
+        (hex: "#0A84FF", labelKey: "label.color_blue"),
+        (hex: "#5E5CE6", labelKey: "label.color_indigo"),
+        (hex: "#BF5AF2", labelKey: "label.color_purple"),
+        (hex: "#8E8E93", labelKey: "label.color_gray")
+    ]
+
+    init(pinboard: Pinboard?, onSave: @escaping (String?, String?) -> Void) {
         self.pinboard = pinboard
         self.onSave = onSave
         _name = State(initialValue: pinboard?.name ?? "")
+        _colorHex = State(initialValue: pinboard?.colorHex ?? "#0A84FF")
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 TextField("label.name", text: $name)
+                Section("label.color") {
+                    HStack(spacing: 12) {
+                        ForEach(colorPalette, id: \.hex) { choice in
+                            Button {
+                                colorHex = choice.hex
+                            } label: {
+                                Circle()
+                                    .fill(Color(mobileHex: choice.hex) ?? .blue)
+                                    .frame(width: 26, height: 26)
+                                    .overlay {
+                                        if colorHex.caseInsensitiveCompare(choice.hex) == .orderedSame {
+                                            Image(systemName: "checkmark")
+                                                .font(.caption2.weight(.bold))
+                                                .foregroundStyle(.white)
+                                        }
+                                    }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text(LocalizedStringKey(choice.labelKey)))
+                            .accessibilityValue(Text(LocalizedStringKey(colorHex.caseInsensitiveCompare(choice.hex) == .orderedSame ? "state.selected" : "label.not_selected")))
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
             }
             .navigationTitle(pinboard == nil ? "label.new_pinboard" : "action.rename")
             .toolbar {
@@ -386,7 +693,9 @@ private struct MobilePinboardEditorView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("action.save") {
-                        onSave(name)
+                        let editedName = pinboard == nil || name != pinboard?.name ? name : nil
+                        let editedColorHex = pinboard == nil || colorHex != pinboard?.colorHex ? colorHex : nil
+                        onSave(editedName, editedColorHex)
                         dismiss()
                     }
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -638,12 +947,17 @@ private extension View {
     @ViewBuilder
     func mobilePreviewPresentation(
         previewRoute: Binding<MobilePreviewRoute?>,
-        itemProvider: @escaping (UUID) -> ClipboardItem?
+        itemProvider: @escaping (UUID) -> ClipboardItem?,
+        imageDataProvider: (@MainActor (ClipboardItem) async -> Data?)? = nil
     ) -> some View {
         #if os(iOS)
         fullScreenCover(item: previewRoute) { route in
             if let item = itemProvider(route.id) {
-                MobilePreviewNavigation(item: item, previewRoute: previewRoute)
+                MobilePreviewNavigation(
+                    item: item,
+                    previewRoute: previewRoute,
+                    imageDataProvider: imageDataProvider
+                )
             } else {
                 Color.clear
                     .task { previewRoute.wrappedValue = nil }
@@ -652,7 +966,11 @@ private extension View {
         #else
         sheet(item: previewRoute) { route in
             if let item = itemProvider(route.id) {
-                MobilePreviewNavigation(item: item, previewRoute: previewRoute)
+                MobilePreviewNavigation(
+                    item: item,
+                    previewRoute: previewRoute,
+                    imageDataProvider: imageDataProvider
+                )
             } else {
                 Color.clear
                     .task { previewRoute.wrappedValue = nil }
@@ -665,10 +983,15 @@ private extension View {
 private struct MobilePreviewNavigation: View {
     let item: ClipboardItem
     @Binding var previewRoute: MobilePreviewRoute?
+    let imageDataProvider: (@MainActor (ClipboardItem) async -> Data?)?
 
     var body: some View {
         NavigationStack {
-            MobileClipboardItemDetailView(item: item, isFullScreen: true)
+            MobileClipboardItemDetailView(
+                item: item,
+                isFullScreen: true,
+                imageDataProvider: imageDataProvider
+            )
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("action.done") {
@@ -704,6 +1027,481 @@ private struct MobileActiveFilterBar: View {
             .background(.bar)
             .accessibilityElement(children: .contain)
             .accessibilityLabel("label.active_clipboard_filters")
+        }
+    }
+}
+
+private struct MobileCompactSearchBar: View {
+    @Binding var query: String
+    @Binding var isPresented: Bool
+    let showsCancel: Bool
+
+    var body: some View {
+        HStack(spacing: 9) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+            TextField("label.search_clipboard", text: $query)
+                #if canImport(UIKit)
+                .textInputAutocapitalization(.never)
+                #endif
+                .autocorrectionDisabled()
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityLabel("action.clear_search")
+            }
+            if showsCancel {
+                Button("action.cancel") {
+                    query = ""
+                    isPresented = false
+                }
+                .font(.subheadline)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+        .padding(.bottom, 4)
+    }
+}
+
+private struct MobileClipboardTimelineGrid: View {
+    let items: [ClipboardItem]
+    let selectedItemID: UUID?
+    let pinboards: [Pinboard]
+    let selectedScope: PasteScope
+    let imageDataProvider: @MainActor (ClipboardItem) async -> Data?
+    let linkMetadataProvider: @MainActor (ClipboardItem) async -> Void
+    let onSelect: (ClipboardItem) -> Void
+    let onPreview: (ClipboardItem) -> Void
+    let onCopy: (ClipboardItem, PasteFormat) -> Void
+    let onRename: (ClipboardItem) -> Void
+    let onEdit: (ClipboardItem) -> Void
+    let onPin: (ClipboardItem, UUID) -> Void
+    let onUnpin: (ClipboardItem, UUID) -> Void
+    let onDelete: (ClipboardItem) -> Void
+
+    private let orderedGridColumns = [
+        GridItem(.flexible(), spacing: 12),
+        GridItem(.flexible(), spacing: 12)
+    ]
+
+    var body: some View {
+        ScrollView {
+            Group {
+                if selectedScope == .pasteStack {
+                    LazyVGrid(columns: orderedGridColumns, spacing: 12) {
+                        ForEach(items) { item in
+                            timelineCard(item)
+                        }
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 12) {
+                        masonryColumn(items: columnItems(even: true))
+                        masonryColumn(items: columnItems(even: false))
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 6)
+            .padding(.bottom, 84)
+        }
+        .scrollIndicators(.hidden)
+        .background(timelineBackground.ignoresSafeArea())
+    }
+
+    private func columnItems(even: Bool) -> [ClipboardItem] {
+        items.enumerated().compactMap { index, item in
+            (index % 2 == 0) == even ? item : nil
+        }
+    }
+
+    private var timelineBackground: Color {
+        #if canImport(UIKit)
+        Color(uiColor: .systemGroupedBackground)
+        #elseif canImport(AppKit)
+        Color(nsColor: .windowBackgroundColor)
+        #else
+        Color.secondary.opacity(0.06)
+        #endif
+    }
+
+    @ViewBuilder
+    private func masonryColumn(items columnItems: [ClipboardItem]) -> some View {
+        LazyVStack(spacing: 12) {
+            ForEach(columnItems) { item in
+                timelineCard(item)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private func timelineCard(_ item: ClipboardItem) -> some View {
+        NavigationLink {
+            MobileClipboardItemDetailView(item: item, imageDataProvider: imageDataProvider)
+        } label: {
+            MobileClipboardTimelineCard(
+                item: item,
+                isSelected: false,
+                imageDataProvider: imageDataProvider,
+                linkMetadataProvider: linkMetadataProvider
+            )
+        }
+        .buttonStyle(.plain)
+        .simultaneousGesture(TapGesture().onEnded {
+            onSelect(item)
+        })
+        .contextMenu {
+            Button {
+                onPreview(item)
+            } label: {
+                Label("label.preview", systemImage: "rectangle.expand.vertical")
+            }
+            Button {
+                onCopy(item, .original)
+            } label: {
+                Label("action.copy", systemImage: "doc.on.doc")
+            }
+            Button {
+                onCopy(item, .plainText)
+            } label: {
+                Label("action.copy_plain_text", systemImage: "textformat")
+            }
+            Button {
+                onRename(item)
+            } label: {
+                Label("action.rename", systemImage: "pencil")
+            }
+            if item.contentType == .text {
+                Button {
+                    onEdit(item)
+                } label: {
+                    Label("action.edit", systemImage: "square.and.pencil")
+                }
+            }
+            if !pinboards.isEmpty {
+                Divider()
+                Menu {
+                    ForEach(pinboards) { pinboard in
+                        let isPinned = pinboard.itemIDs.contains(item.id)
+                        Button {
+                            if isPinned {
+                                onUnpin(item, pinboard.id)
+                            } else {
+                                onPin(item, pinboard.id)
+                            }
+                        } label: {
+                            Label {
+                                Text(pinboard.name)
+                            } icon: {
+                                pinboardMenuImage(isSelected: isPinned, color: pinboard.mobileColor)
+                            }
+                        }
+                    }
+                } label: {
+                    Label("action.pin_to_pinboard", systemImage: "pin")
+                }
+            }
+            if case .pinboard(let pinboardID) = selectedScope {
+                Button(role: .destructive) {
+                    onUnpin(item, pinboardID)
+                } label: {
+                    Label("action.remove_from_pinboard", systemImage: "pin.slash")
+                }
+            }
+            Divider()
+            Button(role: .destructive) {
+                onDelete(item)
+            } label: {
+                Label("action.delete", systemImage: "trash")
+            }
+        }
+    }
+}
+
+
+
+private func pinboardMenuImage(isSelected: Bool, color: Color) -> Image {
+    #if canImport(UIKit)
+    let size = CGSize(width: 18, height: 18)
+    let image = UIGraphicsImageRenderer(size: size).image { _ in
+        UIColor(color).setFill()
+        UIBezierPath(ovalIn: CGRect(origin: .zero, size: size)).fill()
+        if isSelected,
+           let checkmark = UIImage(systemName: "checkmark")?
+            .withConfiguration(UIImage.SymbolConfiguration(pointSize: 9, weight: .bold))
+            .withTintColor(.white, renderingMode: .alwaysOriginal) {
+            let rect = CGRect(
+                x: (size.width - checkmark.size.width) / 2,
+                y: (size.height - checkmark.size.height) / 2,
+                width: checkmark.size.width,
+                height: checkmark.size.height
+            )
+            checkmark.draw(in: rect)
+        }
+    }
+    return Image(uiImage: image)
+    #else
+    return Image(systemName: isSelected ? "checkmark.circle.fill" : "circle.fill")
+    #endif
+}
+
+private extension Pinboard {
+    var mobileColor: Color {
+        Color(mobileHex: colorHex) ?? .blue
+    }
+}
+
+private extension Color {
+    init?(mobileHex: String) {
+        let value = mobileHex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+        guard value.count == 6, let int = Int(value, radix: 16) else { return nil }
+        self.init(
+            red: Double((int >> 16) & 0xFF) / 255,
+            green: Double((int >> 8) & 0xFF) / 255,
+            blue: Double(int & 0xFF) / 255
+        )
+    }
+}
+
+private struct MobileTimelineImage: View {
+    let data: Data
+
+    var body: some View {
+        #if canImport(UIKit)
+        if let image = UIImage(data: data) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(maxWidth: .infinity, maxHeight: 96)
+        }
+        #elseif canImport(AppKit)
+        if let image = NSImage(data: data) {
+            Image(nsImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(maxWidth: .infinity, maxHeight: 96)
+        }
+        #endif
+    }
+}
+
+private struct MobileClipboardTimelineCard: View {
+    let item: ClipboardItem
+    let isSelected: Bool
+    let imageDataProvider: @MainActor (ClipboardItem) async -> Data?
+    let linkMetadataProvider: @MainActor (ClipboardItem) async -> Void
+    @State private var imageData: Data?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 5) {
+                Text(item.contentType.displayName)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Text(relativeTimestamp)
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                Spacer()
+                Image(systemName: iconName)
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 18, height: 18)
+                    .background(typeColor, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+            }
+            .padding(.horizontal, 10)
+            .padding(.top, 8)
+            .padding(.bottom, 6)
+
+            if let imageData {
+                MobileTimelineImage(data: imageData)
+                    .frame(height: 92)
+                    .clipped()
+
+                if item.presentationContentType == .url {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.title)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                        if let linkDisplayURL {
+                            Text(linkDisplayURL)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 10)
+                    .padding(.top, 6)
+                }
+            } else if item.presentationContentType == .url {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(linkFallbackTitle)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(2)
+                    if let linkDisplayURL, linkDisplayURL != linkFallbackTitle {
+                        Text(linkDisplayURL)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 10)
+            } else {
+                timelineContentText
+                    .foregroundStyle(.primary)
+                    .lineLimit(6)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 10)
+            }
+
+            Spacer(minLength: 6)
+
+            if item.sourceAppName != "PasteBuddy", item.presentationContentType != .url {
+                Text(item.sourceAppName)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 9)
+            } else {
+                Color.clear.frame(height: 4)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .top)
+        .background(cardBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(Color.accentColor.opacity(isSelected ? 0.65 : 0), lineWidth: 2)
+        }
+        .shadow(color: .black.opacity(0.06), radius: 5, y: 2)
+        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityLabel(item.title)
+        .task(id: item.id) {
+            if item.presentationContentType == .url {
+                await linkMetadataProvider(item)
+            }
+            let shouldLoadImage = item.presentationContentType == .image
+                || item.visualPreview.prefersImageThumbnail
+                || item.presentationContentType == .url
+            guard shouldLoadImage else { return }
+            imageData = await imageDataProvider(item)
+        }
+    }
+
+    private var timelineContentText: Text {
+        let payloadText = item.payload.text.flatMap { $0.isEmpty ? nil : $0 }
+        let content = payloadText ?? (item.summary.isEmpty ? item.title : item.summary)
+        let lines = content.split(separator: "\n", omittingEmptySubsequences: false)
+        guard let firstLine = lines.first, lines.count > 1 else {
+            return Text(content).font(.subheadline.weight(.semibold))
+        }
+        let remainder = lines.dropFirst().joined(separator: "\n")
+        return Text(String(firstLine)).font(.subheadline.weight(.semibold))
+            + Text("\n" + remainder).font(.caption)
+    }
+
+    private var linkFallbackTitle: String {
+        guard let urlString = item.payload.presentationURLString,
+              item.title.isEmpty || item.title == urlString,
+              let url = URL(string: urlString),
+              let host = url.host() else {
+            return item.title.isEmpty ? (linkDisplayURL ?? item.summary) : item.title
+        }
+        let displayHost = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        guard let pageSlug = url.path.split(separator: "/").last else {
+            return displayHost
+        }
+        let decodedSlug = String(pageSlug).removingPercentEncoding ?? String(pageSlug)
+        let words = decodedSlug
+            .replacingOccurrences(of: "-", with: " ")
+            .replacingOccurrences(of: "_", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !words.isEmpty else { return displayHost }
+        return words.prefix(1).uppercased() + words.dropFirst()
+    }
+
+    private var linkDisplayURL: String? {
+        guard let urlString = item.payload.presentationURLString,
+              let url = URL(string: urlString),
+              let host = url.host() else {
+            return item.payload.presentationURLString
+        }
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
+
+    private var cardBackground: Color {
+        #if canImport(UIKit)
+        Color(uiColor: .systemBackground)
+        #elseif canImport(AppKit)
+        Color(nsColor: .controlBackgroundColor)
+        #else
+        Color.secondary.opacity(0.08)
+        #endif
+    }
+
+    private var relativeTimestamp: String {
+        let interval = max(0, Date().timeIntervalSince(item.createdAt))
+        if interval < 60 { return "now" }
+        if interval < 3_600 { return "\(Int(interval / 60))m" }
+        if interval < 86_400 { return "\(Int(interval / 3_600))h" }
+        return "\(Int(interval / 86_400))d"
+    }
+
+    private var typeColor: Color {
+        switch item.contentType {
+        case .text: .orange
+        case .url: .green
+        case .image: .blue
+        case .file: .indigo
+        case .mixed: .purple
+        }
+    }
+
+    private var iconName: String {
+        switch item.contentType {
+        case .text: "text.alignleft"
+        case .url: "link"
+        case .image: "photo"
+        case .file: "doc"
+        case .mixed: "square.stack.3d.up"
+        }
+    }
+}
+
+private struct MobileNewTextItemView: View {
+    let onSave: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+
+    var body: some View {
+        NavigationStack {
+            TextEditor(text: $text)
+                .frame(minHeight: 240)
+                .padding()
+                .navigationTitle("label.new_text_item")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("action.cancel") { dismiss() }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("action.create") {
+                            onSave(text)
+                            dismiss()
+                        }
+                        .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                }
         }
     }
 }
@@ -762,6 +1560,18 @@ private struct MobileClipboardItemRow: View {
 private struct MobileClipboardItemDetailView: View {
     let item: ClipboardItem
     var isFullScreen = false
+    let imageDataProvider: (@MainActor (ClipboardItem) async -> Data?)?
+    @State private var imageData: Data?
+
+    init(
+        item: ClipboardItem,
+        isFullScreen: Bool = false,
+        imageDataProvider: (@MainActor (ClipboardItem) async -> Data?)? = nil
+    ) {
+        self.item = item
+        self.isFullScreen = isFullScreen
+        self.imageDataProvider = imageDataProvider
+    }
 
     var body: some View {
         ScrollView {
@@ -770,7 +1580,11 @@ private struct MobileClipboardItemDetailView: View {
                     .font(isFullScreen ? .largeTitle.bold() : .title2.bold())
                     .lineLimit(3)
 
-                MobileVisualPreviewSummary(item: item)
+                if let imageData {
+                    MobileDetailImage(data: imageData)
+                } else {
+                    MobileVisualPreviewSummary(item: item)
+                }
 
                 Text(ClipboardPlainTextRenderer.plainText(for: item))
                     .font(.body)
@@ -825,6 +1639,39 @@ private struct MobileClipboardItemDetailView: View {
             .padding()
         }
         .navigationTitle("label.preview")
+        .task(id: item.id) {
+            imageData = nil
+            guard let imageDataProvider else { return }
+            let shouldLoadImage = item.presentationContentType == .image
+                || item.visualPreview.prefersImageThumbnail
+                || item.presentationContentType == .url
+            guard shouldLoadImage else { return }
+            imageData = await imageDataProvider(item)
+        }
+    }
+}
+
+private struct MobileDetailImage: View {
+    let data: Data
+
+    var body: some View {
+        #if canImport(UIKit)
+        if let image = UIImage(data: data) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: .infinity, maxHeight: 360)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        #elseif canImport(AppKit)
+        if let image = NSImage(data: data) {
+            Image(nsImage: image)
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: .infinity, maxHeight: 360)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        #endif
     }
 }
 

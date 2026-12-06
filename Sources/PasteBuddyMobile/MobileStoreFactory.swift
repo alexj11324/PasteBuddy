@@ -19,6 +19,7 @@ public enum MobileStoreFactory {
             let diskStore = try EncryptedSnapshotStore.appGroupStore(groupIdentifier: appGroupIdentifier)
             return PasteBuddyStore(diskStore: diskStore)
         } catch {
+            NSLog("PasteBuddy app-group store unavailable, using fallback store: %@", error.localizedDescription)
             guard fallbackToDefaultStore else {
                 return PasteBuddyStore()
             }

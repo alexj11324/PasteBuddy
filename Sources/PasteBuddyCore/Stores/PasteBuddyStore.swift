@@ -246,8 +246,15 @@ public final class PasteBuddyStore {
                     }
                 }
             }
-            selectedItemID = filteredItems.first?.id
-            selectedItemIDs = selectedItemID.map { [$0] } ?? []
+            let filteredIDs = Set(filteredItems.map(\.id))
+            let preservedSelectedIDs = selectedItemIDs.filter { filteredIDs.contains($0) }
+            if !preservedSelectedIDs.isEmpty {
+                selectedItemIDs = preservedSelectedIDs
+                selectedItemID = preservedSelectedIDs.first
+            } else {
+                selectedItemID = filteredItems.first?.id
+                selectedItemIDs = selectedItemID.map { [$0] } ?? []
+            }
             if repairedShortcutConfiguration || didMigrateSnapshot {
                 save()
             }
@@ -486,6 +493,7 @@ public final class PasteBuddyStore {
             diskStore.storageMode = snapshotToSave.security.storageMode
             try diskStore.save(snapshotToPersist)
         } catch {
+            NSLog("PasteBuddy snapshot save failed: %@", error.localizedDescription)
             if clipboardRepository != nil {
                 repositoryWriteFailed = true
                 repositorySyncedDataRevision = nil
@@ -960,17 +968,15 @@ public final class PasteBuddyStore {
     }
 
     public func imageData(for item: ClipboardItem) async -> Data? {
-        if let imageData = item.payload.imageData {
+        let currentItem = snapshot.items.first(where: { $0.id == item.id }) ?? item
+        if let imageData = currentItem.payload.imageData {
             return imageData
-        }
-        if let snapshotImageData = snapshot.items.first(where: { $0.id == item.id })?.payload.imageData {
-            return snapshotImageData
         }
         guard let repositorySyncActor else {
             return nil
         }
         do {
-            return try await repositorySyncActor.imageData(for: item)
+            return try await repositorySyncActor.imageData(for: currentItem)
         } catch {
             lastErrorMessage = error.localizedDescription
             return nil
@@ -1508,6 +1514,34 @@ public final class PasteBuddyStore {
         return storedItem
     }
 
+    @discardableResult
+    public func addManualItem(_ item: ClipboardItem) -> ClipboardItem {
+        var preparedItem = item
+        preparedItem.refreshSearchDocument()
+        if let clipboardRepository {
+            do {
+                try clipboardRepository.upsertItem(preparedItem)
+                repositoryNeedsBootstrap = false
+                repositoryUsesBoundedHistoryCache = true
+                repositoryWriteFailed = false
+            } catch {
+                repositoryWriteFailed = true
+                repositorySyncedDataRevision = nil
+                historyQueryErrorMessage = error.localizedDescription
+                lastErrorMessage = error.localizedDescription
+            }
+        } else {
+            snapshot.items.insert(preparedItem, at: 0)
+            dedupeIndex[Self.deduplicationKey(for: preparedItem)] = preparedItem.id
+        }
+        rememberHistoryItem(preparedItem, moveToFront: true)
+        registerTargetedRepositoryWrite(for: preparedItem.id)
+        selectSingleItem(preparedItem.id)
+        pruneHistory()
+        save()
+        return preparedItem
+    }
+
     private func addCapturedItemToRepository(_ item: ClipboardItem) -> ClipboardItem {
         guard let clipboardRepository else { return item }
         do {
@@ -1617,7 +1651,6 @@ public final class PasteBuddyStore {
         save()
     }
 
-    #if os(macOS)
     public func enrichLinkPreviewMetadataIfNeeded(for item: ClipboardItem) async {
         guard snapshot.settingsBehavior.generateLinkPreviews,
               snapshot.privacy.captureImages,
@@ -1637,14 +1670,23 @@ public final class PasteBuddyStore {
 
         guard let metadata = await ClipboardLinkMetadataFetcher.fetch(for: urlString),
               snapshot.settingsBehavior.generateLinkPreviews,
-              metadata.title != nil || metadata.imageData != nil,
-              var currentItem = self.item(withID: item.id),
+              metadata.title != nil || metadata.imageData != nil else {
+            return
+        }
+
+        if saveDebounceNanoseconds == nil {
+            load()
+        }
+        guard var currentItem = self.item(withID: item.id),
+              currentItem.payload.presentationURLString == urlString,
               !currentItem.payload.hasImageAsset else {
             return
         }
 
         var didChange = false
-        if let title = metadata.title, currentItem.title != title {
+        if let title = metadata.title,
+           currentItem.title != title,
+           Self.isAutomaticallyGeneratedLinkTitle(currentItem.title, urlString: urlString) {
             currentItem.title = title
             didChange = true
         }
@@ -1665,7 +1707,28 @@ public final class PasteBuddyStore {
             onLinkPreviewMetadataEnriched?(currentItem)
         }
     }
-    #endif
+
+    private static func isAutomaticallyGeneratedLinkTitle(_ title: String, urlString: String) -> Bool {
+        let current = normalizedLinkTitleKey(title)
+        if current.isEmpty { return true }
+        let fullURL = normalizedLinkTitleKey(urlString)
+        let host = URL(string: urlString)?.host(percentEncoded: false).map(normalizedLinkTitleKey) ?? ""
+        return current == fullURL || current == host
+    }
+
+    private static func normalizedLinkTitleKey(_ value: String) -> String {
+        var result = value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if let schemeRange = result.range(of: #"^https?://"#, options: .regularExpression) {
+            result.removeSubrange(schemeRange)
+        }
+        if result.hasPrefix("www.") {
+            result.removeFirst(4)
+        }
+        while result.hasSuffix("/") {
+            result.removeLast()
+        }
+        return result
+    }
 
     @discardableResult
     public func createPinboard(named name: String = "New Pinboard", colorHex: String = "#7C9A92") -> Pinboard {
@@ -3225,7 +3288,19 @@ public final class PasteBuddyStore {
     public func updateTextItem(_ itemID: UUID, to text: String) {
         guard var item = item(withID: itemID) else { return }
         guard item.contentType == .text else { return }
+        guard item.payload.text != text else { return }
+        let previousURLStrings = item.payload.allURLStrings
         item.payload.text = text
+        item.payload.htmlString = nil
+        item.payload.rtfData = nil
+        item.payload.rtfAssetID = nil
+        item.payload.rtfByteCount = nil
+        if previousURLStrings != item.payload.allURLStrings {
+            item.payload.imageData = nil
+            item.payload.imageAssetID = nil
+            item.payload.imageByteCount = nil
+            completedLinkPreviewMetadataRequests.remove(itemID)
+        }
         item.updatedAt = Date()
         item.refreshSearchDocument()
         guard persistHistoryItem(item) else { return }

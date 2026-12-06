@@ -424,6 +424,7 @@ struct ClipboardSidePanelView: View {
             return ClipboardCollectionStripItem(
                 id: collection,
                 title: localized("label.all"),
+                colorHex: nil,
                 isSelected: sideScope == .history,
                 onDropPayloads: { dropItems($0, into: .history) },
                 canMoveLeft: canMoveLeft,
@@ -438,6 +439,7 @@ struct ClipboardSidePanelView: View {
             return ClipboardCollectionStripItem(
                 id: collection,
                 title: localized(category.displayName),
+                colorHex: nil,
                 isSelected: isSmartCategorySelected(category),
                 onDropPayloads: { dropItems($0, into: .smartCategory(category)) },
                 canMoveLeft: canMoveLeft,
@@ -453,6 +455,7 @@ struct ClipboardSidePanelView: View {
             return ClipboardCollectionStripItem(
                 id: collection,
                 title: pinboard.name,
+                colorHex: pinboard.colorHex,
                 isSelected: sideScope == .pinboard(pinboard.id),
                 onDropPayloads: { dropItems($0, into: .pinboard(pinboard.id)) },
                 canMoveLeft: canMoveLeft,
@@ -465,8 +468,8 @@ struct ClipboardSidePanelView: View {
     }
 
     private func createNamedPinboard() {
-        guard let name = NewPinboardNamePrompt.run() else { return }
-        let pinboard = store.createPinboard(named: name)
+        guard let creation = NewPinboardNamePrompt.run() else { return }
+        let pinboard = store.createPinboard(named: creation.name, colorHex: creation.colorHex)
         setSideScope(.pinboard(pinboard.id))
     }
 
@@ -540,6 +543,12 @@ struct ClipboardSidePanelView: View {
                                         await store.hydratedItem(for: item)
                                     )
                                 }
+                            },
+                            onRename: {
+                                renameItem(item)
+                            },
+                            onEdit: {
+                                editTextItem(item)
                             },
                             onDelete: {
                                 deleteItem(item)
@@ -932,6 +941,87 @@ struct ClipboardSidePanelView: View {
         }
     }
 
+    private func selectAllRenderedItems() {
+        let items = fullyLoadedItemsForKeyboardSelection()
+        let ids = Set(items.map(\.id))
+        interaction.setSelectedIDs(ids)
+        store.setSelectedItemIDs(
+            ids,
+            primaryID: items.first?.id,
+            in: sideScope
+        )
+    }
+
+    private func selectBoundaryItem(first: Bool) {
+        let items = fullyLoadedItemsForKeyboardSelection()
+        guard let item = first ? items.first : items.last else { return }
+        selectSingleItem(item.id)
+    }
+
+    private func fullyLoadedItemsForKeyboardSelection() -> [ClipboardItem] {
+        let items = store.filteredItems(for: sideScope)
+        sidePageTask?.cancel()
+        sidePageTask = nil
+        isLoadingSidePage = false
+        paging.reset(with: items, totalCount: items.count, queryID: queryState)
+        interaction.replaceItems(
+            items,
+            storeSelectedIDs: store.selectedItemIDs,
+            storePrimarySelectedID: store.selectedItemID
+        )
+        return items
+    }
+
+    private func openSelectedItem() -> Bool {
+        guard let selectedID = interaction.primarySelectedID,
+              let item = selectedItemsInDisplayOrder.first(where: { $0.id == selectedID }) ?? store.item(withID: selectedID),
+              let url = item.openableURL else { return false }
+        NSWorkspace.shared.open(url)
+        return true
+    }
+
+    private var activeSelectedItem: ClipboardItem? {
+        guard let selectedID = interaction.primarySelectedID else { return nil }
+        return selectedItemsInDisplayOrder.first(where: { $0.id == selectedID }) ?? store.item(withID: selectedID)
+    }
+
+    private func renameActiveItem() {
+        guard let item = activeSelectedItem else { return }
+        renameItem(item)
+    }
+
+    private func renameItem(_ item: ClipboardItem) {
+        guard let title = ClipboardItemTextPrompt.renameItem(currentTitle: item.title) else { return }
+        store.renameItem(item.id, to: title)
+    }
+
+    @discardableResult
+    private func editActiveTextItem() -> Bool {
+        guard let item = activeSelectedItem, item.contentType == .text else { return false }
+        editTextItem(item)
+        return true
+    }
+
+    private func editTextItem(_ item: ClipboardItem) {
+        guard item.contentType == .text,
+              let text = ClipboardItemTextPrompt.editTextItem(currentText: item.payload.text ?? "") else { return }
+        store.updateTextItem(item.id, to: text)
+    }
+
+    private func createTextItem() {
+        guard let text = ClipboardItemTextPrompt.newTextItem() else { return }
+        store.selectedScope = .history
+        sideScope = .history
+        let item = ClipboardItem(
+            sourceAppName: "PasteBuddy",
+            deviceName: PasteBuddyStore.defaultDeviceName,
+            contentType: .text,
+            title: text.singleLinePreview,
+            payload: ClipboardPayload(text: text)
+        )
+        store.addCapturedItem(item)
+    }
+
     private func handleKeyPress(_ keyPress: KeyPress) -> KeyPress.Result {
         let modifiers = keyPress.modifiers
 
@@ -951,6 +1041,39 @@ struct ClipboardSidePanelView: View {
             }
         }
 
+        if modifiers == .command, !isSearchFocused {
+            switch keyPress.characters.lowercased() {
+            case "a":
+                selectAllRenderedItems()
+                return .handled
+            case "o":
+                if openSelectedItem() {
+                    return .handled
+                }
+            case "r":
+                renameActiveItem()
+                return .handled
+            case "e":
+                if editActiveTextItem() {
+                    return .handled
+                }
+            case "n":
+                createTextItem()
+                return .handled
+            default:
+                break
+            }
+
+            if keyPress.key == .upArrow {
+                selectBoundaryItem(first: true)
+                return .handled
+            }
+            if keyPress.key == .downArrow {
+                selectBoundaryItem(first: false)
+                return .handled
+            }
+        }
+
         if modifiers == .command, keyPress.characters.lowercased() == "f" {
             setSearchFocused(true)
             return .handled
@@ -966,6 +1089,11 @@ struct ClipboardSidePanelView: View {
 
     private func handlePanelArrowKey(_ request: ClipboardPanelArrowKeyRequest) {
         guard !isSearchFocused, interaction.previewedID == nil else { return }
+        if let boundary = request.command.boundary {
+            selectBoundaryItem(first: boundary == .first)
+            request.markHandled()
+            return
+        }
         if request.command.extendsSelection {
             interaction.extendSelection(by: request.command.offset)
             store.setSelectedItemIDs(
@@ -1188,6 +1316,8 @@ private struct ClipboardSidePanelListRow: View {
     let onPin: (UUID) -> Void
     let onUnpin: (UUID) -> Void
     let onScreenPin: () -> Void
+    let onRename: () -> Void
+    let onEdit: () -> Void
     let onDelete: () -> Void
     let pinboards: [Pinboard]
 
@@ -1275,6 +1405,15 @@ private struct ClipboardSidePanelListRow: View {
         if let url = item.openableURL {
             Button("action.open") {
                 NSWorkspace.shared.open(url)
+            }
+        }
+        Divider()
+        Button("action.rename") {
+            onRename()
+        }
+        if item.contentType == .text {
+            Button("action.edit") {
+                onEdit()
             }
         }
         Divider()

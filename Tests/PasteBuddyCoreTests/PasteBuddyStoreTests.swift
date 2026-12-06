@@ -8,6 +8,35 @@ import CloudKit
 
 @MainActor
 final class PasteBuddyStoreTests: XCTestCase {
+    func testLoadPreservesValidSelection() throws {
+        let harness = try StoreHarness()
+        defer { harness.cleanup() }
+
+        let store = PasteBuddyStore(diskStore: harness.snapshotStore)
+        let first = store.addCapturedItem(ClipboardItem(
+            sourceAppName: "Notes",
+            deviceName: "Test Mac",
+            contentType: .text,
+            title: "First",
+            payload: ClipboardPayload(text: "first")
+        ))
+        let second = store.addCapturedItem(ClipboardItem(
+            sourceAppName: "Notes",
+            deviceName: "Test Mac",
+            contentType: .text,
+            title: "Second",
+            payload: ClipboardPayload(text: "second")
+        ))
+        store.selectedItemID = first.id
+        store.selectedItemIDs = [first.id]
+
+        store.load()
+
+        XCTAssertEqual(store.selectedItemID, first.id)
+        XCTAssertEqual(store.selectedItemIDs, [first.id])
+        XCTAssertTrue(store.filteredItems.contains(where: { $0.id == second.id }))
+    }
+
     func testSearchMatchesStoredOCRMetadata() throws {
         let harness = try StoreHarness()
         defer { harness.cleanup() }
@@ -2134,6 +2163,54 @@ final class PasteBuddyStoreTests: XCTestCase {
         XCTAssertTrue(preview.fallbackDescription?.contains("visible order") ?? false)
     }
 
+    func testManualTextItemsSurviveImmediateSharedSnapshotReload() async throws {
+        let harness = try StoreHarness()
+        defer { harness.cleanup() }
+
+        let store = PasteBuddyStore(diskStore: harness.snapshotStore)
+        _ = store.addCapturedItem(ClipboardItem(
+            sourceAppName: "PasteBuddy",
+            deviceName: "iPhone",
+            contentType: .text,
+            title: "X",
+            payload: ClipboardPayload(text: "X")
+        ))
+        await store.loadAsync()
+        _ = store.addCapturedItem(ClipboardItem(
+            sourceAppName: "PasteBuddy",
+            deviceName: "iPhone",
+            contentType: .text,
+            title: "Y",
+            payload: ClipboardPayload(text: "Y")
+        ))
+
+        XCTAssertEqual(Set(store.snapshot.items.map(\.title)), ["X", "Y"])
+    }
+
+    func testManualTextItemsDoNotDeduplicateIdenticalContent() throws {
+        let harness = try StoreHarness()
+        defer { harness.cleanup() }
+
+        let store = PasteBuddyStore(diskStore: harness.snapshotStore)
+        let first = store.addManualItem(ClipboardItem(
+            sourceAppName: "PasteBuddy",
+            deviceName: "iPhone",
+            contentType: .text,
+            title: "X",
+            payload: ClipboardPayload(text: "X")
+        ))
+        let second = store.addManualItem(ClipboardItem(
+            sourceAppName: "PasteBuddy",
+            deviceName: "iPhone",
+            contentType: .text,
+            title: "X",
+            payload: ClipboardPayload(text: "X")
+        ))
+
+        XCTAssertNotEqual(first.id, second.id)
+        XCTAssertEqual(store.snapshot.items.count, 2)
+    }
+
     func testEditTextItemUpdatesPayloadAndSearchableTextWithoutChangingTitle() throws {
         let harness = try StoreHarness()
         defer { harness.cleanup() }
@@ -2144,14 +2221,22 @@ final class PasteBuddyStoreTests: XCTestCase {
             deviceName: "Test Mac",
             contentType: .text,
             title: "Friendly Title",
-            payload: ClipboardPayload(text: "before")
+            payload: ClipboardPayload(text: "before", htmlString: "<b>before</b>", rtfData: Data([0x7b]))
         ))
+
+        store.updateTextItem(item.id, to: "before")
+        XCTAssertEqual(store.snapshot.items.first?.payload.htmlString, "<b>before</b>")
+        XCTAssertEqual(store.snapshot.items.first?.payload.rtfData, Data([0x7b]))
 
         store.updateTextItem(item.id, to: "after edit")
         store.searchQuery = "after edit"
 
         XCTAssertEqual(store.snapshot.items.first?.title, "Friendly Title")
         XCTAssertEqual(store.snapshot.items.first?.payload.text, "after edit")
+        XCTAssertNil(store.snapshot.items.first?.payload.htmlString)
+        XCTAssertNil(store.snapshot.items.first?.payload.rtfData)
+        XCTAssertNil(store.snapshot.items.first?.payload.rtfAssetID)
+        XCTAssertNil(store.snapshot.items.first?.payload.rtfByteCount)
         XCTAssertEqual(store.filteredItems.map(\.id), [item.id])
     }
 
@@ -4387,6 +4472,40 @@ final class PasteBuddyStoreTests: XCTestCase {
                        "Forwarded item must carry the thumbnail so peers can merge it")
     }
 
+    func testEnrichLinkPreviewPreservesExternallyImportedItems() async throws {
+        let harness = try StoreHarness()
+        defer { harness.cleanup() }
+
+        let store = PasteBuddyStore(diskStore: harness.snapshotStore)
+        ClipboardLinkMetadataFetcher.fetchOverrideForTesting = { _ in
+            ClipboardLinkPreviewMetadata(title: "Example Domain", imageData: nil)
+        }
+        defer { ClipboardLinkMetadataFetcher.fetchOverrideForTesting = nil }
+
+        let link = store.addCapturedItem(ClipboardItem(
+            sourceAppName: "Terminal",
+            deviceName: "Test Mac",
+            contentType: .url,
+            title: "example.com",
+            payload: ClipboardPayload(urlString: "https://example.com/shared")
+        ))
+        let externalItem = ClipboardItem(
+            sourceAppName: "Share Extension",
+            deviceName: "Test Device",
+            contentType: .text,
+            title: "Imported while enrichment was in flight",
+            payload: ClipboardPayload(text: "Imported while enrichment was in flight")
+        )
+        var externalSnapshot = try harness.snapshotStore.load()
+        externalSnapshot.items.insert(externalItem, at: 0)
+        try harness.snapshotStore.save(externalSnapshot)
+
+        await store.enrichLinkPreviewMetadataIfNeeded(for: link)
+
+        XCTAssertTrue(store.snapshot.items.contains { $0.id == externalItem.id })
+        XCTAssertEqual(store.snapshot.items.first { $0.id == link.id }?.title, "Example Domain")
+    }
+
     func testEnrichLinkPreviewMetadataDoesNotForwardTitleOnlyUpgrade() async throws {
         let harness = try StoreHarness()
         defer { harness.cleanup() }
@@ -4422,6 +4541,82 @@ final class PasteBuddyStoreTests: XCTestCase {
         await store.enrichLinkPreviewMetadataIfNeeded(for: enriched)
         XCTAssertEqual(fetchCount, 1, "A rendered title-only link must not refetch metadata in the same app session")
         XCTAssertEqual(store.dataRevision, enrichedRevision, "Repeated rendering must not rewrite unchanged metadata")
+    }
+
+    func testEnrichLinkPreviewDoesNotOverwriteUserRenamedTitle() async throws {
+        let harness = try StoreHarness()
+        defer { harness.cleanup() }
+
+        let store = PasteBuddyStore(diskStore: harness.snapshotStore)
+        ClipboardLinkMetadataFetcher.fetchOverrideForTesting = { _ in
+            ClipboardLinkPreviewMetadata(title: "Example Domain", imageData: nil)
+        }
+        defer { ClipboardLinkMetadataFetcher.fetchOverrideForTesting = nil }
+
+        let link = store.addCapturedItem(ClipboardItem(
+            sourceAppName: "Terminal",
+            deviceName: "Test Mac",
+            contentType: .url,
+            title: "example.com",
+            payload: ClipboardPayload(urlString: "https://example.com/renamed")
+        ))
+        store.renameItem(link.id, to: "My important reference")
+
+        await store.enrichLinkPreviewMetadataIfNeeded(for: link)
+
+        XCTAssertEqual(store.snapshot.items.first { $0.id == link.id }?.title, "My important reference")
+    }
+
+    func testEditingLinkTextClearsStaleThumbnail() throws {
+        let harness = try StoreHarness()
+        defer { harness.cleanup() }
+
+        let store = PasteBuddyStore(diskStore: harness.snapshotStore)
+        var payload = ClipboardPayload(text: "https://example.com/old")
+        payload.imageData = Data([0xAA, 0xBB])
+        payload.imageByteCount = 2
+        let link = store.addCapturedItem(ClipboardItem(
+            sourceAppName: "Terminal",
+            deviceName: "Test Mac",
+            contentType: .text,
+            title: "example.com",
+            payload: payload
+        ))
+
+        store.updateTextItem(link.id, to: "https://example.com/new")
+
+        let edited = try XCTUnwrap(store.snapshot.items.first { $0.id == link.id })
+        XCTAssertNil(edited.payload.imageData)
+        XCTAssertNil(edited.payload.imageAssetID)
+        XCTAssertNil(edited.payload.imageByteCount)
+    }
+
+    func testInFlightLinkPreviewDoesNotApplyAfterURLEdit() async throws {
+        let harness = try StoreHarness()
+        defer { harness.cleanup() }
+
+        let store = PasteBuddyStore(diskStore: harness.snapshotStore)
+        ClipboardLinkMetadataFetcher.fetchOverrideForTesting = { _ in
+            try? await Task.sleep(for: .milliseconds(30))
+            return ClipboardLinkPreviewMetadata(title: "Old Title", imageData: Data([0xAA]))
+        }
+        defer { ClipboardLinkMetadataFetcher.fetchOverrideForTesting = nil }
+
+        let link = store.addCapturedItem(ClipboardItem(
+            sourceAppName: "Terminal",
+            deviceName: "Test Mac",
+            contentType: .text,
+            title: "example.com",
+            payload: ClipboardPayload(text: "https://example.com/old")
+        ))
+        let enrichment = Task { await store.enrichLinkPreviewMetadataIfNeeded(for: link) }
+        try await Task.sleep(for: .milliseconds(5))
+        store.updateTextItem(link.id, to: "https://example.com/new")
+        await enrichment.value
+
+        let edited = try XCTUnwrap(store.snapshot.items.first { $0.id == link.id })
+        XCTAssertFalse(edited.payload.hasImageAsset)
+        XCTAssertNotEqual(edited.title, "Old Title")
     }
 
     func testDisablingLinkPreviewsRejectsAnInFlightMetadataResult() async throws {

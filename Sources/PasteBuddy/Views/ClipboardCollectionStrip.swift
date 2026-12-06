@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct ClipboardCollectionStripItem {
     let id: ClipboardCollectionID
     let title: String
+    let colorHex: String?
     let isSelected: Bool
     let onDropPayloads: (([PinboardItemDragPayload]) -> Bool)?
     let canMoveLeft: Bool
@@ -206,9 +207,17 @@ enum ClipboardCollectionStripStyle {
         }
     }
 
-    func itemWidth(for title: String) -> CGFloat {
+    func itemWidth(for title: String, colorHex: String? = nil) -> CGFloat {
         let textWidth = ceil((title as NSString).size(withAttributes: [.font: font]).width)
-        return max(height, textWidth + horizontalPadding * 2)
+        let dotWidth = colorHex == nil ? 0 : dotSize + 5
+        return max(height, textWidth + horizontalPadding * 2 + dotWidth)
+    }
+
+    var dotSize: CGFloat {
+        switch self {
+        case .shelf: 8
+        case .sidePanel: 7
+        }
     }
 }
 
@@ -369,13 +378,22 @@ private struct ClipboardCollectionChipLabel: View {
     let isDropTargeted: Bool
     let style: ClipboardCollectionStripStyle
 
+    let colorHex: String?
+
     var body: some View {
-        Text(title)
-            .font(font)
-            .foregroundStyle(foregroundStyle)
-            .lineLimit(1)
-            .padding(.horizontal, style.horizontalPadding)
-            .frame(height: style.height)
+        HStack(spacing: 5) {
+            if let colorHex, let color = Color(hex: colorHex) {
+                Circle()
+                    .fill(color)
+                    .frame(width: style.dotSize, height: style.dotSize)
+            }
+            Text(title)
+                .font(font)
+                .foregroundStyle(foregroundStyle)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, style.horizontalPadding)
+        .frame(height: style.height)
             .background {
                 if isSelected || isDropTargeted {
                     Capsule()
@@ -686,7 +704,7 @@ private struct AppKitClipboardCollectionStrip: NSViewRepresentable {
             sizeForItemAt indexPath: IndexPath
         ) -> NSSize {
             let model = items[indexPath.item]
-            return NSSize(width: style.itemWidth(for: model.title), height: style.height)
+            return NSSize(width: style.itemWidth(for: model.title, colorHex: model.colorHex), height: style.height)
         }
 
         func collectionView(
@@ -986,7 +1004,8 @@ private final class ClipboardCollectionViewItem: NSCollectionViewItem {
             title: model.title,
             isSelected: model.isSelected,
             isDropTargeted: isDropTargeted,
-            style: style
+            style: style,
+            colorHex: model.colorHex
         )
         if let hostingView {
             hostingView.rootView = rootView

@@ -19,7 +19,7 @@ public enum MobilePasteboardWriter {
                 payload: ClipboardPayload(text: urlString, urlString: urlString)
             )
         }
-        if let text = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+        if let text = UIPasteboard.general.string,
            !text.isEmpty {
             if let urlString = ClipboardPayload.normalizedWebURLString(text) {
                 return ClipboardItem(
@@ -63,6 +63,10 @@ public enum MobilePasteboardWriter {
         case .url:
             if format == .plainText {
                 UIPasteboard.general.string = ClipboardPlainTextRenderer.plainText(for: item)
+            } else if let text = item.payload.text,
+                      !text.isEmpty,
+                      text != item.payload.urlString {
+                UIPasteboard.general.string = text
             } else if let value = item.payload.urlString, let url = URL(string: value) {
                 UIPasteboard.general.url = url
             } else {
