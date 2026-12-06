@@ -236,7 +236,7 @@ public struct MobileClipboardBrowserView: View {
                     compactBottomToolbar
                 }
             }
-            .navigationTitle(navigationTitle)
+            .navigationTitle(usesCompactTimeline ? "" : navigationTitle)
             .onChange(of: usesCompactTimeline) { _, isCompact in
                 if isCompact && !store.searchQuery.isEmpty {
                     isSearchPresented = true
@@ -404,13 +404,19 @@ public struct MobileClipboardBrowserView: View {
     }
 
     private var compactBottomToolbar: some View {
-        HStack(spacing: 16) {
+        HStack {
             Button {
                 isSearchPresented = true
             } label: {
                 Image(systemName: "magnifyingglass")
-                    .frame(width: 36, height: 36)
+                    .font(.subheadline.weight(.semibold))
+                    .frame(width: 44, height: 44)
+                    .background(.regularMaterial, in: Circle())
+                    .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
             }
+            .accessibilityLabel(Text("label.search"))
+
+            Spacer()
 
             Menu {
                 Button {
@@ -434,10 +440,23 @@ public struct MobileClipboardBrowserView: View {
                     }
                 }
             } label: {
-                Text(navigationTitle)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
+                HStack(spacing: 7) {
+                    Image(systemName: scopeToolbarIcon)
+                        .font(.subheadline)
+                    Text(navigationTitle)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                    Image(systemName: "chevron.down")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.tertiary)
+                }
+                .padding(.horizontal, 15)
+                .padding(.vertical, 10)
+                .background(.regularMaterial, in: Capsule())
+                .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
             }
+
+            Spacer()
 
             Menu {
                 Button {
@@ -452,16 +471,26 @@ public struct MobileClipboardBrowserView: View {
                 }
             } label: {
                 Image(systemName: "plus")
-                    .frame(width: 36, height: 36)
+                    .font(.headline.weight(.semibold))
+                    .frame(width: 44, height: 44)
+                    .background(.regularMaterial, in: Circle())
+                    .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
             }
+            .accessibilityLabel(Text("action.add_item_or_pinboard"))
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 7)
-        .background(.regularMaterial, in: Capsule())
-        .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 28)
         .padding(.bottom, 4)
+    }
+
+    private var scopeToolbarIcon: String {
+        switch store.selectedScope {
+        case .history:
+            "clock.arrow.circlepath"
+        case .pasteStack:
+            "tray"
+        case .pinboard:
+            "pin"
+        }
     }
 
     private func addCurrentClipboard() {
@@ -961,27 +990,27 @@ private struct MobileClipboardTimelineGrid: View {
     let onDelete: (ClipboardItem) -> Void
 
     private let orderedGridColumns = [
-        GridItem(.flexible(), spacing: 14),
-        GridItem(.flexible(), spacing: 14)
+        GridItem(.flexible(), spacing: 12),
+        GridItem(.flexible(), spacing: 12)
     ]
 
     var body: some View {
         ScrollView {
             Group {
                 if selectedScope == .pasteStack {
-                    LazyVGrid(columns: orderedGridColumns, spacing: 10) {
+                    LazyVGrid(columns: orderedGridColumns, spacing: 12) {
                         ForEach(items) { item in
                             timelineCard(item)
                         }
                     }
                 } else {
-                    HStack(alignment: .top, spacing: 14) {
+                    HStack(alignment: .top, spacing: 12) {
                         masonryColumn(items: columnItems(even: true))
                         masonryColumn(items: columnItems(even: false))
                     }
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 16)
             .padding(.top, 6)
             .padding(.bottom, 84)
         }
@@ -1007,7 +1036,7 @@ private struct MobileClipboardTimelineGrid: View {
 
     @ViewBuilder
     private func masonryColumn(items columnItems: [ClipboardItem]) -> some View {
-        LazyVStack(spacing: 10) {
+        LazyVStack(spacing: 12) {
             ForEach(columnItems) { item in
                 timelineCard(item)
             }
@@ -1126,17 +1155,15 @@ private struct MobileClipboardTimelineCard: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 5) {
                 Text(item.contentType.displayName)
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(.secondary)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
                 Text(relativeTimestamp)
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
                 Spacer()
                 Image(systemName: iconName)
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 16, height: 16)
-                    .background(typeColor, in: Circle())
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(typeColor)
             }
             .padding(.horizontal, 10)
             .padding(.top, 8)
@@ -1147,8 +1174,7 @@ private struct MobileClipboardTimelineCard: View {
                     .frame(height: 92)
                     .clipped()
             } else {
-                Text(item.summary.isEmpty ? item.title : item.summary)
-                    .font(item.contentType == .text ? .body.weight(.semibold) : .subheadline)
+                timelineContentText
                     .foregroundStyle(.primary)
                     .lineLimit(6)
                     .multilineTextAlignment(.leading)
@@ -1183,6 +1209,18 @@ private struct MobileClipboardTimelineCard: View {
             guard item.presentationContentType == .image || item.visualPreview.prefersImageThumbnail else { return }
             imageData = await imageDataProvider(item)
         }
+    }
+
+    private var timelineContentText: Text {
+        let payloadText = item.payload.text.flatMap { $0.isEmpty ? nil : $0 }
+        let content = payloadText ?? (item.summary.isEmpty ? item.title : item.summary)
+        let lines = content.split(separator: "\n", omittingEmptySubsequences: false)
+        guard let firstLine = lines.first, lines.count > 1 else {
+            return Text(content).font(.subheadline.weight(.semibold))
+        }
+        let remainder = lines.dropFirst().joined(separator: "\n")
+        return Text(String(firstLine)).font(.subheadline.weight(.semibold))
+            + Text("\n" + remainder).font(.caption)
     }
 
     private var cardBackground: Color {
