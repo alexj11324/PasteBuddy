@@ -89,10 +89,11 @@ public struct MobileClipboardBrowserView: View {
             .navigationTitle("brand.pastebuddy")
         } content: {
             VStack(spacing: 0) {
-                if usesCompactTimeline && isSearchPresented {
+                if !usesCompactTimeline || isSearchPresented {
                     MobileCompactSearchBar(
                         query: $store.searchQuery,
-                        isPresented: $isSearchPresented
+                        isPresented: $isSearchPresented,
+                        showsCancel: usesCompactTimeline
                     )
                 }
                 MobileActiveFilterBar(store: store)
@@ -239,7 +240,6 @@ public struct MobileClipboardBrowserView: View {
             #if canImport(UIKit)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .navigationBarBackButtonHidden(usesCompactTimeline)
             .toolbar {
                 ToolbarItemGroup {
                     if usesCompactTimeline {
@@ -254,6 +254,18 @@ public struct MobileClipboardBrowserView: View {
                                 Picker("label.date", selection: $store.dateFilter) {
                                     ForEach(ClipboardDateFilter.allCases) { filter in
                                         Text(filter.displayName).tag(filter)
+                                    }
+                                }
+                                Picker("label.source_app", selection: $store.sourceAppFilter) {
+                                    Text("label.any_app").tag(nil as String?)
+                                    ForEach(store.availableSourceApps, id: \.self) { app in
+                                        Text(app).tag(Optional(app))
+                                    }
+                                }
+                                Picker("label.device", selection: $store.deviceFilter) {
+                                    Text("label.any_device").tag(nil as String?)
+                                    ForEach(store.availableDevices, id: \.self) { device in
+                                        Text(device).tag(Optional(device))
                                     }
                                 }
                                 Button("action.clear_filters") {
@@ -891,6 +903,7 @@ private struct MobileActiveFilterBar: View {
 private struct MobileCompactSearchBar: View {
     @Binding var query: String
     @Binding var isPresented: Bool
+    let showsCancel: Bool
 
     var body: some View {
         HStack(spacing: 9) {
@@ -910,11 +923,13 @@ private struct MobileCompactSearchBar: View {
                 }
                 .accessibilityLabel("action.clear_search")
             }
-            Button("action.cancel") {
-                query = ""
-                isPresented = false
+            if showsCancel {
+                Button("action.cancel") {
+                    query = ""
+                    isPresented = false
+                }
+                .font(.subheadline)
             }
-            .font(.subheadline)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
