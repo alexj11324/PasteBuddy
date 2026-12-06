@@ -3225,6 +3225,7 @@ public final class PasteBuddyStore {
     public func updateTextItem(_ itemID: UUID, to text: String) {
         guard var item = item(withID: itemID) else { return }
         guard item.contentType == .text else { return }
+        guard item.payload.text != text else { return }
         item.payload.text = text
         item.payload.htmlString = nil
         item.payload.rtfData = nil

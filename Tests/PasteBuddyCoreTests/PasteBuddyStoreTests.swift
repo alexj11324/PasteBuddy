@@ -2147,6 +2147,10 @@ final class PasteBuddyStoreTests: XCTestCase {
             payload: ClipboardPayload(text: "before", htmlString: "<b>before</b>", rtfData: Data([0x7b]))
         ))
 
+        store.updateTextItem(item.id, to: "before")
+        XCTAssertEqual(store.snapshot.items.first?.payload.htmlString, "<b>before</b>")
+        XCTAssertEqual(store.snapshot.items.first?.payload.rtfData, Data([0x7b]))
+
         store.updateTextItem(item.id, to: "after edit")
         store.searchQuery = "after edit"
 
