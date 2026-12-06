@@ -48,15 +48,47 @@ enum ClipboardPanelPasteCommandRouter {
 }
 
 struct ClipboardPanelArrowKeyCommand: Equatable {
+    enum Boundary: Equatable {
+        case first
+        case last
+    }
+
     let offset: Int
     let extendsSelection: Bool
+    let boundary: Boundary?
+
+    init(offset: Int, extendsSelection: Bool, boundary: Boundary? = nil) {
+        self.offset = offset
+        self.extendsSelection = extendsSelection
+        self.boundary = boundary
+    }
+
+    static func boundary(_ boundary: Boundary) -> Self {
+        ClipboardPanelArrowKeyCommand(offset: 0, extendsSelection: false, boundary: boundary)
+    }
 
     static func resolve(
         keyCode: UInt16,
         modifierFlags: NSEvent.ModifierFlags
     ) -> ClipboardPanelArrowKeyCommand? {
+        let keyCode = Int(keyCode)
+        let modifiers = modifierFlags
+            .intersection(.deviceIndependentFlagsMask)
+            .subtracting([.capsLock, .function, .numericPad])
+
+        if modifiers == .command {
+            switch keyCode {
+            case kVK_UpArrow:
+                return .boundary(.first)
+            case kVK_DownArrow:
+                return .boundary(.last)
+            default:
+                return nil
+            }
+        }
+
         let offset: Int
-        switch Int(keyCode) {
+        switch keyCode {
         case kVK_LeftArrow, kVK_UpArrow:
             offset = -1
         case kVK_RightArrow, kVK_DownArrow:
@@ -64,9 +96,6 @@ struct ClipboardPanelArrowKeyCommand: Equatable {
         default:
             return nil
         }
-        let modifiers = modifierFlags
-            .intersection(.deviceIndependentFlagsMask)
-            .subtracting([.capsLock, .function, .numericPad])
         guard modifiers.isEmpty || modifiers == .shift else { return nil }
         return ClipboardPanelArrowKeyCommand(offset: offset, extendsSelection: modifiers == .shift)
     }

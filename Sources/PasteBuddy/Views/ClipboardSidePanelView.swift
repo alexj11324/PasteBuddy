@@ -1080,6 +1080,11 @@ struct ClipboardSidePanelView: View {
 
     private func handlePanelArrowKey(_ request: ClipboardPanelArrowKeyRequest) {
         guard !isSearchFocused, interaction.previewedID == nil else { return }
+        if let boundary = request.command.boundary {
+            selectBoundaryItem(first: boundary == .first)
+            request.markHandled()
+            return
+        }
         if request.command.extendsSelection {
             interaction.extendSelection(by: request.command.offset)
             store.setSelectedItemIDs(

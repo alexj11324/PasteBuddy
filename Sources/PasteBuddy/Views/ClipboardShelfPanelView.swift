@@ -1326,6 +1326,11 @@ struct ClipboardShelfPanelView: View {
 
     private func handlePanelArrowKey(_ request: ClipboardPanelArrowKeyRequest) {
         guard !isSearchFocused, shelfInteraction.previewedID == nil else { return }
+        if let boundary = request.command.boundary {
+            selectBoundaryItem(first: boundary == .first)
+            request.markHandled()
+            return
+        }
         if request.command.extendsSelection {
             shelfInteraction.extendSelection(by: request.command.offset)
             store.setSelectedItemIDs(
