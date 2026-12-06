@@ -2167,6 +2167,7 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(source.contains("preparedInputs = inputs"))
         XCTAssertTrue(source.contains("pinboardButton.showsMenuAsPrimaryAction = true"))
         XCTAssertTrue(source.contains("localized(\"label.history_only\")"))
+        XCTAssertTrue(source.contains("store.load()"))
         XCTAssertTrue(source.contains("mutableInput.preferredPinboardID = selectedPinboardID"))
         XCTAssertTrue(source.contains("savePreparedContent()"))
         XCTAssertTrue(source.contains("MobileShareActionImportResult("))

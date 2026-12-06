@@ -199,6 +199,7 @@ final class ShareActionViewController: UIViewController {
 
     @objc private func savePreparedContent() {
         guard let store, let preparedInputs else { return }
+        store.load()
         saveButton.isEnabled = false
         pinboardButton.isEnabled = false
         activityIndicator.startAnimating()
