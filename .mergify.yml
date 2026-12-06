@@ -1,0 +1,14 @@
+queue_rules:
+  - name: default
+    queue_conditions:
+      - base = main
+    merge_method: squash
+    merge_conditions:
+      - check-success = verify
+
+commands_restrictions:
+  queue:
+    conditions:
+      - or:
+          - sender-permission >= write
+          - sender = devin-ai-integration[bot]
