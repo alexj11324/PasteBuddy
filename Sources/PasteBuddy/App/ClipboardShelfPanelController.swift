@@ -4,12 +4,25 @@ import PasteBuddyCore
 import QuartzCore
 import SwiftUI
 
+extension View {
+    func onPasteBuddyOpenSettingsCommand(perform action: @escaping () -> Void) -> some View {
+        onReceive(NotificationCenter.default.publisher(for: .pasteBuddyPanelOpenSettings)) { _ in
+            action()
+        }
+    }
+}
+
 extension Notification.Name {
     static let pasteBuddyCopyPanelSelection = Notification.Name("PasteBuddyCopyPanelSelection")
     static let pasteBuddyPastePanelSelection = Notification.Name("PasteBuddyPastePanelSelection")
     static let pasteBuddyPanelArrowKey = Notification.Name("PasteBuddyPanelArrowKey")
     static let pasteBuddyPanelPreviewKey = Notification.Name("PasteBuddyPanelPreviewKey")
+    static let pasteBuddyPanelDeleteKey = Notification.Name("PasteBuddyPanelDeleteKey")
+    static let pasteBuddyPanelUndoDelete = Notification.Name("PasteBuddyPanelUndoDelete")
+    static let pasteBuddyPanelPointerDidEnd = Notification.Name("PasteBuddyPanelPointerDidEnd")
+    static let pasteBuddyPinboardDragDidStart = Notification.Name("PasteBuddyPinboardDragDidStart")
     static let pasteBuddyPanelQuickPaste = Notification.Name("PasteBuddyPanelQuickPaste")
+    static let pasteBuddyPanelOpenSettings = Notification.Name("PasteBuddyPanelOpenSettings")
 }
 
 @MainActor
@@ -59,6 +72,30 @@ struct ClipboardPanelArrowKeyCommand: Equatable {
     }
 }
 
+enum ClipboardPanelDeleteKeyCommand {
+    static func matches(
+        keyCode: UInt16,
+        modifierFlags: NSEvent.ModifierFlags
+    ) -> Bool {
+        let modifiers = modifierFlags
+            .intersection(.deviceIndependentFlagsMask)
+            .subtracting([.capsLock, .function, .numericPad])
+        return [kVK_Delete, kVK_ForwardDelete].contains(Int(keyCode)) && modifiers.isEmpty
+    }
+}
+
+enum ClipboardPanelUndoKeyCommand {
+    static func matches(
+        charactersIgnoringModifiers: String?,
+        modifierFlags: NSEvent.ModifierFlags
+    ) -> Bool {
+        let modifiers = modifierFlags
+            .intersection(.deviceIndependentFlagsMask)
+            .subtracting([.capsLock, .function, .numericPad])
+        return charactersIgnoringModifiers?.lowercased() == "z" && modifiers == .command
+    }
+}
+
 enum ClipboardPanelPreviewKeyCommand {
     static func matches(
         keyCode: UInt16,
@@ -79,6 +116,24 @@ final class ClipboardPanelArrowKeyRequest {
     init(command: ClipboardPanelArrowKeyCommand) {
         self.command = command
     }
+
+    func markHandled() {
+        isHandled = true
+    }
+}
+
+@MainActor
+final class ClipboardPanelDeleteKeyRequest {
+    private(set) var isHandled = false
+
+    func markHandled() {
+        isHandled = true
+    }
+}
+
+@MainActor
+final class ClipboardPanelUndoKeyRequest {
+    private(set) var isHandled = false
 
     func markHandled() {
         isHandled = true
@@ -444,7 +499,10 @@ final class ClipboardShelfPanelController: NSObject {
                     store: store,
                     isPinned: panelPinnedBinding(),
                     directPasteItem: directPasteItem,
-                    directPasteItems: directPasteItems
+                    directPasteItems: directPasteItems,
+                    reloadClipboardHistory: { [store] in
+                        await store.loadAsync()
+                    }
                 ) { [weak self] in
                     self?.hide()
                 } onDismissImmediately: { [weak self] in
@@ -610,8 +668,18 @@ final class ClipboardShelfPanelController: NSObject {
     private func startPanelKeyMonitoring(for panel: NSPanel) {
         stopPanelKeyMonitoring()
         localKeyDownMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak panel] event in
+            if Int(event.keyCode) == kVK_Escape {
+                PinboardItemDragPayload.activeInProcessPayload = nil
+            }
             guard let panel, panel.isVisible, event.window === panel else {
                 return event
+            }
+            let keyModifiers = event.modifierFlags
+                .intersection(.deviceIndependentFlagsMask)
+                .subtracting([.capsLock, .function, .numericPad])
+            if event.charactersIgnoringModifiers == ",", keyModifiers == .command {
+                NotificationCenter.default.post(name: .pasteBuddyPanelOpenSettings, object: nil)
+                return nil
             }
             if let command = ClipboardPanelArrowKeyCommand.resolve(
                       keyCode: event.keyCode,
@@ -619,6 +687,23 @@ final class ClipboardShelfPanelController: NSObject {
                   ) {
                 let request = ClipboardPanelArrowKeyRequest(command: command)
                 NotificationCenter.default.post(name: .pasteBuddyPanelArrowKey, object: request)
+                return request.isHandled ? nil : event
+            }
+            if !event.isARepeat,
+               ClipboardPanelDeleteKeyCommand.matches(
+                keyCode: event.keyCode,
+                modifierFlags: event.modifierFlags
+            ) {
+                let request = ClipboardPanelDeleteKeyRequest()
+                NotificationCenter.default.post(name: .pasteBuddyPanelDeleteKey, object: request)
+                return request.isHandled ? nil : event
+            }
+            if ClipboardPanelUndoKeyCommand.matches(
+                charactersIgnoringModifiers: event.charactersIgnoringModifiers,
+                modifierFlags: event.modifierFlags
+            ) {
+                let request = ClipboardPanelUndoKeyRequest()
+                NotificationCenter.default.post(name: .pasteBuddyPanelUndoDelete, object: request)
                 return request.isHandled ? nil : event
             }
             guard ClipboardPanelPreviewKeyCommand.matches(
@@ -667,11 +752,13 @@ final class ClipboardShelfPanelController: NSObject {
         }
 
         localMouseUpMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseUp) { [weak self] event in
+            NotificationCenter.default.post(name: .pasteBuddyPanelPointerDidEnd, object: nil)
             self?.endPanelPointerSession()
             return event
         }
 
         globalMouseUpMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] _ in
+            NotificationCenter.default.post(name: .pasteBuddyPanelPointerDidEnd, object: nil)
             self?.endPanelPointerSession()
         }
     }
@@ -826,7 +913,10 @@ final class ClipboardShelfPanelController: NSObject {
 
     private static func isShelfAuxiliaryWindow(_ window: NSWindow?) -> Bool {
         guard let window else { return false }
-        if window.identifier?.rawValue == ClipboardShelfWindowIdentifiers.sourceAppSuggestionPanel {
+        if [
+            ClipboardShelfWindowIdentifiers.sourceAppSuggestionPanel,
+            ClipboardShelfWindowIdentifiers.modalDialog,
+        ].contains(window.identifier?.rawValue) {
             return true
         }
         return isShelfAuxiliaryWindowClassName(String(describing: type(of: window)))
@@ -1006,7 +1096,8 @@ final class ClipboardShelfPanelController: NSObject {
     }
 
     private func closeShelfAuxiliaryWindows() {
-        for window in NSApp.windows where Self.isShelfAuxiliaryWindow(window) {
+        for window in NSApp.windows where Self.isShelfAuxiliaryWindow(window)
+            && window.identifier?.rawValue != ClipboardShelfWindowIdentifiers.modalDialog {
             window.orderOut(nil)
         }
     }

@@ -8,6 +8,10 @@ public struct MobileClipboardBrowserView: View {
     private let onCloudSyncConfigurationChanged: () -> Void
     @State private var sharingRoute: MobilePinboardSharingRoute?
     @State private var previewRoute: MobilePreviewRoute?
+    @State private var renameRoute: MobileItemActionRoute?
+    @State private var editRoute: MobileItemActionRoute?
+    @State private var showsUndoDeleteBanner = false
+    @State private var pinboardEditorRoute: MobilePinboardEditorRoute?
 
     public init(
         store: PasteBuddyStore,
@@ -28,8 +32,27 @@ public struct MobileClipboardBrowserView: View {
                 }
 
                 Section("label.pinboards") {
-                    ForEach(store.snapshot.pinboards) { pinboard in
+                    ForEach(store.userPinboards) { pinboard in
                         pinboardLabel(pinboard)
+                            .contextMenu {
+                                Button {
+                                    pinboardEditorRoute = MobilePinboardEditorRoute(id: UUID(), pinboardID: pinboard.id)
+                                } label: {
+                                    Label("action.rename", systemImage: "pencil")
+                                }
+
+                                Button(role: .destructive) {
+                                    store.deletePinboard(pinboard.id)
+                                } label: {
+                                    Label("action.delete", systemImage: "trash")
+                                }
+                            }
+                    }
+
+                    Button {
+                        pinboardEditorRoute = MobilePinboardEditorRoute(id: UUID(), pinboardID: nil)
+                    } label: {
+                        Label("label.new_pinboard", systemImage: "plus")
                     }
                 }
 
@@ -86,6 +109,20 @@ public struct MobileClipboardBrowserView: View {
                                 Label("action.copy_plain_text", systemImage: "textformat")
                             }
 
+                            Button {
+                                renameRoute = MobileItemActionRoute(id: item.id)
+                            } label: {
+                                Label("action.rename", systemImage: "pencil")
+                            }
+
+                            if item.contentType == .text {
+                                Button {
+                                    editRoute = MobileItemActionRoute(id: item.id)
+                                } label: {
+                                    Label("action.edit", systemImage: "square.and.pencil")
+                                }
+                            }
+
                             if !store.snapshot.pinboards.isEmpty {
                                 Divider()
                                 Menu {
@@ -106,12 +143,19 @@ public struct MobileClipboardBrowserView: View {
                                     Label("action.remove_from_pinboard", systemImage: "pin.slash")
                                 }
                             }
+
+                            Divider()
+                            Button(role: .destructive) {
+                                deleteItem(item)
+                            } label: {
+                                Label("action.delete", systemImage: "trash")
+                            }
                         }
                         .swipeActions(edge: .trailing) {
-                            Button {
-                                MobilePasteboardWriter.copy(item, format: .plainText)
+                            Button(role: .destructive) {
+                                deleteItem(item)
                             } label: {
-                                Label("label.plain", systemImage: "textformat")
+                                Label("action.delete", systemImage: "trash")
                             }
 
                             Button {
@@ -120,6 +164,25 @@ public struct MobileClipboardBrowserView: View {
                                 Label("action.copy", systemImage: "doc.on.doc")
                             }
                         }
+                }
+                .overlay(alignment: .bottom) {
+                    if showsUndoDeleteBanner, store.canUndoDelete {
+                        HStack(spacing: 10) {
+                            Text("message.clipboard_item_deleted")
+                                .lineLimit(1)
+                            Button("action.undo_delete") {
+                                store.undoLastDeletion()
+                                showsUndoDeleteBanner = false
+                            }
+                            .foregroundStyle(Color.accentColor)
+                        }
+                        .font(.caption.weight(.medium))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 9)
+                        .background(.regularMaterial, in: Capsule())
+                        .shadow(radius: 4, y: 2)
+                        .padding(.bottom, 8)
+                    }
                 }
             }
             .navigationTitle(navigationTitle)
@@ -196,7 +259,39 @@ public struct MobileClipboardBrowserView: View {
         .sheet(item: $sharingRoute) { route in
             MobilePinboardSharingView(store: store, pinboardID: route.id)
         }
+        .sheet(item: $renameRoute) { route in
+            if let item = clipboardItem(for: route.id) {
+                MobileRenameItemView(item: item) { title in
+                    store.renameItem(item.id, to: title)
+                }
+            }
+        }
+        .sheet(item: $editRoute) { route in
+            if let item = clipboardItem(for: route.id) {
+                MobileEditTextItemView(item: item) { text in
+                    store.updateTextItem(item.id, to: text)
+                }
+            }
+        }
+        .sheet(item: $pinboardEditorRoute) { route in
+            MobilePinboardEditorView(
+                pinboard: route.pinboardID.flatMap { id in
+                    store.userPinboards.first { $0.id == id }
+                }
+            ) { name in
+                if let pinboardID = route.pinboardID {
+                    store.renamePinboard(pinboardID, to: name)
+                } else {
+                    _ = store.createPinboard(named: name)
+                }
+            }
+        }
         .mobilePreviewPresentation(previewRoute: $previewRoute, itemProvider: clipboardItem)
+    }
+
+    private func deleteItem(_ item: ClipboardItem) {
+        store.removeItem(item.id)
+        showsUndoDeleteBanner = true
     }
 
     private func pinboardLabel(_ pinboard: Pinboard) -> some View {
@@ -260,6 +355,117 @@ private struct MobilePinboardSharingRoute: Identifiable {
 
 private struct MobilePreviewRoute: Identifiable {
     let id: UUID
+}
+
+private struct MobileItemActionRoute: Identifiable {
+    let id: UUID
+}
+
+private struct MobilePinboardEditorRoute: Identifiable {
+    let id: UUID
+    let pinboardID: UUID?
+}
+
+private struct MobilePinboardEditorView: View {
+    let pinboard: Pinboard?
+    let onSave: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String
+
+    init(pinboard: Pinboard?, onSave: @escaping (String) -> Void) {
+        self.pinboard = pinboard
+        self.onSave = onSave
+        _name = State(initialValue: pinboard?.name ?? "")
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("label.name", text: $name)
+            }
+            .navigationTitle(pinboard == nil ? "label.new_pinboard" : "action.rename")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("action.cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("action.save") {
+                        onSave(name)
+                        dismiss()
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+    }
+}
+
+private struct MobileRenameItemView: View {
+    let item: ClipboardItem
+    let onSave: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var title: String
+
+    init(item: ClipboardItem, onSave: @escaping (String) -> Void) {
+        self.item = item
+        self.onSave = onSave
+        _title = State(initialValue: item.title)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("action.rename", text: $title)
+            }
+            .navigationTitle("action.rename")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("action.cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("action.save") {
+                        onSave(title)
+                        dismiss()
+                    }
+                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+    }
+}
+
+private struct MobileEditTextItemView: View {
+    let item: ClipboardItem
+    let onSave: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var text: String
+
+    init(item: ClipboardItem, onSave: @escaping (String) -> Void) {
+        self.item = item
+        self.onSave = onSave
+        _text = State(initialValue: ClipboardPlainTextRenderer.plainText(for: item))
+    }
+
+    var body: some View {
+        NavigationStack {
+            TextEditor(text: $text)
+                .frame(minHeight: 240)
+                .padding()
+                .navigationTitle("action.edit")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("action.cancel") { dismiss() }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("action.save") {
+                            onSave(text)
+                            dismiss()
+                        }
+                        .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                }
+        }
+    }
 }
 
 private struct MobileICloudClipboardSyncView: View {

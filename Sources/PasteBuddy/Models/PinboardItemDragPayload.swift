@@ -4,6 +4,9 @@ import PasteBuddyCore
 import UniformTypeIdentifiers
 
 struct PinboardItemDragPayload: Codable, Transferable {
+    @MainActor
+    static var activeInProcessPayload: PinboardItemDragPayload?
+
     let ids: [UUID]
 
     init(ids: [UUID]) {
@@ -31,12 +34,19 @@ struct PinboardItemDragPayload: Codable, Transferable {
         let provider = providers.count == 1
             ? providers[0]
             : NSItemProvider(object: PasteboardWriter.plainText(for: item) as NSString)
-        provider.registerDataRepresentation(
-            forTypeIdentifier: UTType.pasteBuddyPinboardItemIDs.identifier,
-            visibility: .all
-        ) { completion in
-            completion(payload, nil)
-            return nil
+        activeInProcessPayload = Self(ids: [item.id])
+        NotificationCenter.default.post(name: .pasteBuddyPinboardDragDidStart, object: nil)
+        for typeIdentifier in [
+            UTType.pasteBuddyPinboardItemIDs.identifier,
+            UTType.json.identifier,
+        ] {
+            provider.registerDataRepresentation(
+                forTypeIdentifier: typeIdentifier,
+                visibility: .ownProcess
+            ) { completion in
+                completion(payload, nil)
+                return nil
+            }
         }
         if item.presentationContentType != .image,
            !provider.registeredTypeIdentifiers.contains(UTType.utf8PlainText.identifier) {

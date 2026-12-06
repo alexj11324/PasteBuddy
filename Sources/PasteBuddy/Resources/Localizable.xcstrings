@@ -1,6 +1,9 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "label.icloud_clipboard_sync": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "iCloud Clipboard Sync" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "iCloud 剪贴板同步" } } } },
+    "message.icloud_clipboard_sync_private_database": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Clipboard history syncs through your private iCloud database when iCloud sync is on." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "开启 iCloud 同步后，剪贴板历史会通过你的 iCloud 私有数据库同步。" } } } },
+    "mobile.keyboard_sync.enable_icloud_in_app": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Turn on iCloud sync in the PasteBuddy app to sync this keyboard." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "在 PasteBuddy App 中开启 iCloud 同步后，这个键盘才会同步。" } } } },
     "action.choose_ai_plan": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Choose AI Plan" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "选择 AI 套餐" } } } },
     "action.configure_ai_search": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Configure AI Search" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "配置 AI 搜索" } } } },
     "action.current_plan": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Current Plan" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "当前套餐" } } } },
@@ -10,6 +13,14 @@
     "action.enable_ai_search": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Enable AI Search" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "启用 AI 搜索" } } } },
     "action.manage_ai_plan": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Manage AI Plan" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "管理 AI 套餐" } } } },
     "action.manage_app_store_subscription": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Manage App Store Subscription" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "管理 App Store 订阅" } } } },
+    "message.enable_mcp_to_connect_ai_tools": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Enable MCP before connecting an AI tool." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "请先启用 MCP，再连接 AI 工具。" } } } },
+    "message.menu_bar_item_hint": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Click to show the clipboard panel. Right-click for the PasteBuddy menu." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "点按显示剪贴板面板，右键点按打开 PasteBuddy 菜单。" } } } },
+    "message.subscription_restore_help": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "If you previously purchased PasteBuddy on this Apple Account, restore the purchase here." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "如果此前使用此 Apple 账户购买过 PasteBuddy，可在此处恢复购买。" } } } },
+    "label.accessibility_permission_required": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Accessibility Permission Required" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "需要辅助功能权限" } } } },
+    "message.accessibility_permission_required": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "PasteBuddy could not paste because macOS Accessibility access is off. Turn it on, then try pasting again." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "macOS 的辅助功能权限未开启，PasteBuddy 无法粘贴。开启权限后再试一次。" } } } },
+    "action.open_accessibility_settings": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Open Accessibility Settings" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "打开辅助功能设置" } } } },
+    "action.not_now": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Not Now" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "稍后" } } } },
+    "label.item_actions": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Item Actions" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "项目操作" } } } },
     "action.reindex_and_continue": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Reindex and Continue" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "重新索引并继续" } } } },
     "action.return_to_standard_search": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Return to Standard Search" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "返回普通搜索" } } } },
     "action.subscribe": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Subscribe" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "订阅" } } } },
@@ -35,7 +46,6 @@
     "label.embedding_base_url": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Embedding Base URL" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "向量模型基础 URL" } } } },
     "label.embedding_model": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Embedding Model" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "向量模型" } } } },
     "label.embedding_provider": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Embedding Provider" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "向量模型服务商" } } } },
-    "label.icloud_clipboard_sync": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "iCloud Clipboard Sync" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "iCloud 剪贴板同步" } } } },
     "label.multimodal_model": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Multimodal Model" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "多模态模型" } } } },
     "label.organization_id": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Organization ID" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "组织 ID" } } } },
     "label.pastebuddy_cloud": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "PasteBuddy Cloud" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "PasteBuddy 云端" } } } },
@@ -73,9 +83,7 @@
     "message.cloud_monthly_detail": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Monthly PasteBuddy Cloud access, including BYOK." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "按月使用 PasteBuddy 云端，同时包含 BYOK。" } } } },
     "message.cloud_monthly_option_detail": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Monthly subscription with PasteBuddy Cloud inference and BYOK." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "按月订阅 PasteBuddy 云端推理并包含 BYOK。" } } } },
     "message.cloud_subscription_unlock": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Unlocks Cloud and BYOK while the subscription remains active." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "订阅有效期间解锁云端和 BYOK。" } } } },
-    "message.icloud_clipboard_sync_private_database": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Clipboard history syncs through your private iCloud database when iCloud sync is on." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "开启 iCloud 同步后，剪贴板历史会通过你的 iCloud 私有数据库同步。" } } } },
     "message.team_purchase_positioning": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Team is a business plan distinct from personal BYOK and Cloud subscriptions, with seat billing and admin-visible license state." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "团队版是独立于个人 BYOK 和云端订阅的商业套餐，提供席位计费和管理员可见的授权状态。" } } } },
-    "mobile.keyboard_sync.enable_icloud_in_app": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Turn on iCloud sync in the PasteBuddy app to sync this keyboard." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "在 PasteBuddy App 中开启 iCloud 同步后，这个键盘才会同步。" } } } },
     "state.testing_connection": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Testing connection…" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "正在测试连接…" } } } },
     "mcp.semantic_search_history": {
       "localizations": {
@@ -5425,13 +5433,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Press Space to preview. Press Return to paste."
+            "value": "Press Space to preview. Press Return to paste. Press Delete to remove."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按空格键预览，按 Return 粘贴。"
+            "value": "按空格键预览，按 Return 粘贴，按 Delete 删除。"
           }
         }
       },
@@ -8186,6 +8194,22 @@
         }
       }
     },
+    "action.connect": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接"
+          }
+        }
+      }
+    },
     "action.connect_ai_tool": {
       "localizations": {
         "en": {
@@ -8470,6 +8494,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "自定义 AI 工具"
+          }
+        }
+      }
+    },
+    "action.edit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑"
           }
         }
       }
@@ -10538,6 +10578,22 @@
         }
       }
     },
+    "message.clipboard_item_deleted": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clipboard item deleted."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪贴板项目已删除。"
+          }
+        }
+      }
+    },
     "action.undo_delete_pastebuddy_item": {
       "localizations": {
         "en": {
@@ -11828,6 +11884,22 @@
         }
       }
     },
+    "format.empty_smart_collection_title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有%@"
+          }
+        }
+      }
+    },
     "format.quick_paste_index": {
       "localizations": {
         "en": {
@@ -12224,6 +12296,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "辅助功能权限"
+          }
+        }
+      }
+    },
+    "label.actions": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操作"
           }
         }
       }
@@ -14684,13 +14772,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "MCP & AI Tools"
+            "value": "MCP"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "MCP 与 AI 工具"
+            "value": "MCP"
           }
         }
       }
@@ -14915,6 +15003,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "没有剪贴板项目"
+          }
+        }
+      }
+    },
+    "label.no_matching_items": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Matching Items"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有匹配项目"
           }
         }
       }
@@ -15348,6 +15452,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "贴图组"
+          }
+        }
+      }
+    },
+    "label.pinboard_is_empty": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pinboard Is Empty"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收藏板为空"
           }
         }
       }
@@ -17276,6 +17396,22 @@
         }
       }
     },
+    "message.copy_matching_content_or_drag_items_here": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy matching content or drag items here to fill this collection."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制匹配内容，或把项目拖到这里来填充此集合。"
+          }
+        }
+      }
+    },
     "message.copy_text_links_images_or_files_to": {
       "localizations": {
         "en": {
@@ -17612,6 +17748,54 @@
         }
       }
     },
+    "message.no_matching_items_try_another_search_or_clear_filters": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try a different search or clear the active filters."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请尝试其他搜索，或清除当前过滤条件。"
+          }
+        }
+      }
+    },
+    "message.pin_items_or_drag_them_here": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Pin in an item’s menu or drag items here to fill this pinboard."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在项目菜单中选择“固定”，或把项目拖到这里来填充此收藏板。"
+          }
+        }
+      }
+    },
+    "message.new_pinboard_name_help": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a name for the pinboard. Save is unavailable until you enter a name."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入收藏板名称。输入名称后才能保存。"
+          }
+        }
+      }
+    },
     "message.new_copies_will_appear_here": {
       "localizations": {
         "en": {
@@ -17772,6 +17956,38 @@
         }
       }
     },
+    "message.paste_behavior_help": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose whether PasteBuddy inserts items into the current application or only copies them, and whether pasted text keeps its formatting."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择 PasteBuddy 是插入到当前应用，还是只复制到剪贴板；也可选择粘贴文本时是否保留格式。"
+          }
+        }
+      }
+    },
+    "message.quick_paste_shortcuts_help": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While the clipboard panel is open, hold these modifiers and press digits 1–9 to paste visible items. Plain Text Mode pastes without formatting."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪贴板面板打开时，按住这些修饰键并输入数字 1–9，可粘贴当前可见项目。纯文本模式会去除格式。"
+          }
+        }
+      }
+    },
     "message.paste_mcp_config_into_ai_tool": {
       "localizations": {
         "en": {
@@ -17921,13 +18137,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Press Space to preview. Press Return to paste."
+            "value": "Press Space to preview. Press Return to paste. Press Delete to remove."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按空格键预览，按 Return 粘贴。"
+            "value": "按空格键预览，按 Return 粘贴，按 Delete 删除。"
           }
         }
       }
@@ -20319,6 +20535,22 @@
         }
       }
     },
+    "state.binding": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Binding"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "绑定中"
+          }
+        }
+      }
+    },
     "state.connecting": {
       "localizations": {
         "en": {
@@ -20661,13 +20893,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keyboard Shortcuts"
+            "value": "Shortcuts"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "键盘快捷键"
+            "value": "快捷键"
           }
         }
       }

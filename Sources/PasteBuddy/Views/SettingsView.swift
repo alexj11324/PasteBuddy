@@ -91,6 +91,7 @@ struct SettingsView: View {
                     .tag(section)
             }
             .listStyle(.sidebar)
+            .frame(minWidth: 196, idealWidth: 210, maxWidth: 240)
             .navigationSplitViewColumnWidth(min: 196, ideal: 210, max: 240)
             .toolbar(removing: .sidebarToggle)
         } detail: {
@@ -177,7 +178,7 @@ struct SettingsView: View {
             } header: {
                 Text("label.paste_items")
             } footer: {
-                Text("message.direct_paste_to_current_application")
+                Text("message.paste_behavior_help")
             }
 
             Section("label.keep_history") {
@@ -232,15 +233,15 @@ struct SettingsView: View {
                 onEditingChanged: retentionSliderEditingChanged
             )
             .labelsHidden()
+            .accessibilityLabel(Text("label.keep_history"))
+            .accessibilityValue(Text(retentionOption.localizedTitle))
 
-            if retentionSliderIsEditing {
-                Text(retentionOption.localizedTitle)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .frame(height: 22)
-                    .accessibilityHidden(true)
-            } else {
-                retentionAnchorLabels
-            }
+            Text(retentionOption.localizedTitle)
+                .font(.callout.weight(.medium))
+                .frame(maxWidth: .infinity, alignment: .center)
+                .accessibilityHidden(true)
+
+            retentionAnchorLabels
         }
         .frame(maxWidth: .infinity)
         .accessibilityLabel(Text("label.keep_history"))
@@ -430,6 +431,8 @@ struct SettingsView: View {
             Section {
                 SettingsModifierShortcutRow(store: store, titleKey: "label.quick_paste", plainText: false)
                 SettingsModifierShortcutRow(store: store, titleKey: "label.plain_text_mode", plainText: true)
+            } footer: {
+                Text("message.quick_paste_shortcuts_help")
             }
             Section {
                 Button("action.reset_all_shortcuts", role: .destructive) {
@@ -437,7 +440,7 @@ struct SettingsView: View {
                 }
             }
         }
-        .formStyle(.grouped)
+        .pasteBuddySettingsForm()
     }
 
     private var integrationSettings: some View {
@@ -462,9 +465,11 @@ struct SettingsView: View {
                     )
                     .foregroundStyle(mcpHTTPServer.status == .listening ? Color.primary : Color.secondary)
                 }
-                Text(PasteBuddyMCPHTTPServer.endpoint)
-                    .font(.body.monospaced())
-                    .textSelection(.enabled)
+                if store.snapshot.mcp.isServerEnabled {
+                    Text(PasteBuddyMCPHTTPServer.endpoint)
+                        .font(.body.monospaced())
+                        .textSelection(.enabled)
+                }
                 if case .failed(let message) = mcpHTTPServer.status {
                     Text(message)
                         .foregroundStyle(.red)
@@ -479,6 +484,11 @@ struct SettingsView: View {
                     }
                 } else {
                     Text("message.no_connected_ai_tools_yet")
+                        .foregroundStyle(.secondary)
+                }
+                if !store.snapshot.mcp.isServerEnabled {
+                    Text("message.enable_mcp_to_connect_ai_tools")
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Menu {
@@ -513,7 +523,7 @@ struct SettingsView: View {
                         .multilineTextAlignment(.trailing)
                 }
             } footer: {
-                Text("message.ai_plan_comparison")
+                Text("message.subscription_restore_help")
             }
 
             Section {
@@ -532,7 +542,7 @@ struct SettingsView: View {
                 }
             }
         }
-        .formStyle(.grouped)
+        .pasteBuddySettingsForm()
     }
 
     private var launchAtLoginBinding: Binding<Bool> {
@@ -877,13 +887,7 @@ private struct SettingsSidebarLabel: View {
 
     var body: some View {
         Group {
-            if section == .integrations {
-                Label {
-                    Text(section.titleKey)
-                } icon: {
-                    MCPBrandIcon()
-                }
-            } else if let systemImageName = section.systemImageName {
+            if let systemImageName = section.systemImageName {
                 Label {
                     Text(section.titleKey)
                 } icon: {
@@ -893,31 +897,6 @@ private struct SettingsSidebarLabel: View {
             }
         }
         .accessibilityLabel(Text(section.titleKey))
-    }
-}
-
-private struct MCPBrandIcon: View {
-    var body: some View {
-        GeometryReader { geometry in
-            ZStack {
-                Image("mcp-brand-base", bundle: .module)
-                    .renderingMode(.template)
-                    .resizable()
-                Image("mcp-brand-inset", bundle: .module)
-                    .renderingMode(.template)
-                    .resizable()
-                    .frame(
-                        width: geometry.size.width * 0.665,
-                        height: geometry.size.height * 0.598
-                    )
-                    .offset(
-                        x: geometry.size.width * 0.011,
-                        y: geometry.size.height * -0.062
-                    )
-            }
-        }
-        .frame(width: 16, height: 16)
-        .accessibilityHidden(true)
     }
 }
 
@@ -1051,12 +1030,13 @@ struct SettingsRetentionOption: Equatable {
     let position: Double
     private let components: DateComponents?
 
-    static let all: [Self] =
-        (1...6).map { option(days: $0, position: Double($0 - 1) / 6, day: $0) }
-        + (1...3).map { option(days: $0 * 7, position: 1 + Double($0 - 1) / 3, week: $0) }
-        + (1...11).map { option(days: $0 * 30, position: 2 + Double($0 - 1) / 11, month: $0) }
-        + (1...10).map { option(days: $0 * 365, position: 3 + Double($0 - 1) / 10, year: $0) }
-        + [Self(days: 0, position: 4, components: nil)]
+    static let all: [Self] = {
+        let days: [Self] = (1...6).map { option(days: $0, position: Double($0 - 1) / 6, day: $0) }
+        let weeks: [Self] = (1...3).map { option(days: $0 * 7, position: 1 + Double($0 - 1) / 3, week: $0) }
+        let months: [Self] = (1...11).map { option(days: $0 * 30, position: 2 + Double($0 - 1) / 11, month: $0) }
+        let years: [Self] = (1...10).map { option(days: $0 * 365, position: 3 + Double($0 - 1) / 10, year: $0) }
+        return days + weeks + months + years + [Self(days: 0, position: 4, components: nil)]
+    }()
 
     var localizedTitle: String {
         guard let components else {
@@ -1471,8 +1451,20 @@ private struct ExcludedApplicationListRow: Identifiable, Hashable {
     }
 
     var displayName: String {
-        application?.displayName ?? name ?? bundleIdentifier ?? ""
+        if let resolved = application?.displayName ?? name {
+            return resolved
+        }
+        guard let bundleIdentifier else { return "" }
+        return Self.knownUninstalledDisplayNames[bundleIdentifier] ?? bundleIdentifier
     }
+
+    private static let knownUninstalledDisplayNames = [
+        "com.1password.1password": "1Password",
+        "com.agilebits.onepassword7": "1Password 7",
+        "com.apple.Passwords": "Passwords",
+        "com.apple.keychainaccess": "Keychain Access",
+        "com.bitwarden.desktop": "Bitwarden",
+    ]
 
     /// Only worth a second line when it says something the title does not; a
     /// bundle-identifier-only entry would otherwise print itself twice.
@@ -1530,9 +1522,9 @@ private enum SettingsSidebarSection: String, CaseIterable, Identifiable, Hashabl
         case .shortcuts:
             "keyboard"
         case .integrations:
-            nil
+            "puzzlepiece.extension"
         case .subscription:
-            "shield"
+            "creditcard"
         }
     }
 }
@@ -1850,35 +1842,40 @@ private struct ShortcutCaptureButton: View {
     @StateObject private var recorder = ShortcutRecorderState()
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 8) {
             Button {
                 recorder.start(soundEffectsEnabled: soundEffectsEnabled, onCapture: onCapture)
             } label: {
                 Text(recorder.isRecording ? "…" : displayName)
+                    .font(.system(size: 14, weight: .medium, design: .monospaced))
                     .lineLimit(1)
+                    .frame(minWidth: 58, minHeight: 28)
             }
             .buttonStyle(.bordered)
-            .controlSize(.small)
+            .controlSize(.regular)
+            .accessibilityLabel(
+                recorder.isRecording
+                    ? NSLocalizedString("state.recording_shortcut", comment: "")
+                    : displayName
+            )
+            .accessibilityHint(
+                recorder.isRecording
+                    ? NSLocalizedString("message.press_key_combination_to_record", comment: "")
+                    : NSLocalizedString("action.record_shortcut", comment: "")
+            )
             if let onClear {
                 Button(action: onClear) {
                     Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(width: 22, height: 22)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
                 .foregroundStyle(.secondary)
                 .accessibilityLabel(Text("action.clear_shortcut"))
             }
         }
         .onDisappear { recorder.stop() }
-        .accessibilityLabel(
-            recorder.isRecording
-                ? NSLocalizedString("state.recording_shortcut", comment: "")
-                : displayName
-        )
-        .accessibilityHint(
-            recorder.isRecording
-                ? NSLocalizedString("message.press_key_combination_to_record", comment: "")
-                : NSLocalizedString("action.record_shortcut", comment: "")
-        )
     }
 }
 

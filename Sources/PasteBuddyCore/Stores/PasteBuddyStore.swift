@@ -41,6 +41,7 @@ public final class PasteBuddyStore {
     }
     public var lastDeletedItem: DeletedClipboardItem?
     public var lastDeletedItems: [DeletedClipboardItem]
+    private var lastDeletionPasteStackItems: [ClipboardItem]
     public var lastDirectPasteResult: DirectPasteResult?
     public var requestedSettingsDestination: MacSettingsDestination?
     public var historyUnlockedAt: Date? {
@@ -169,6 +170,7 @@ public final class PasteBuddyStore {
         self.dateFilter = .any
         self.lastDeletedItem = nil
         self.lastDeletedItems = []
+        self.lastDeletionPasteStackItems = []
         self.lastDirectPasteResult = nil
         self.requestedSettingsDestination = nil
         self.historyUnlockedAt = nil
@@ -1850,7 +1852,11 @@ public final class PasteBuddyStore {
                 .filter { !SmartPinboardCategory.isSmartPinboardName($0.name) }
                 .filter { $0.itemIDs.contains(id) }
                 .map(\.id)
-            return DeletedClipboardItem(item: item, pinboardIDs: pinboardIDs)
+            return DeletedClipboardItem(
+                item: item,
+                pinboardIDs: pinboardIDs,
+                pasteStackIndex: pasteStackItems.firstIndex(where: { $0.id == id })
+            )
         }
         guard !deletedItems.isEmpty else { return }
 
@@ -1858,6 +1864,7 @@ public final class PasteBuddyStore {
         guard deleteHistoryItemsFromRepository(Array(deletedIDs)) else { return }
         lastDeletedItem = deletedItems.first
         lastDeletedItems = deletedItems
+        lastDeletionPasteStackItems = pasteStackItems
         snapshot.items.removeAll { deletedIDs.contains($0.id) }
         pasteStackItems.removeAll { deletedIDs.contains($0.id) }
         for index in snapshot.pinboards.indices {
@@ -1903,11 +1910,25 @@ public final class PasteBuddyStore {
                     snapshot.pinboards[index].updatedAt = Date()
                 }
             }
+            if let pasteStackIndex = deletedItem.pasteStackIndex,
+               !pasteStackItems.contains(where: { $0.id == deletedItem.item.id }) {
+                pasteStackItems.insert(deletedItem.item, at: min(pasteStackIndex, pasteStackItems.count))
+            }
+        }
+
+        if !lastDeletionPasteStackItems.isEmpty {
+            let originalIDs = lastDeletionPasteStackItems.map(\.id)
+            let orderedExistingItems = lastDeletionPasteStackItems.compactMap { originalItem in
+                pasteStackItems.first(where: { $0.id == originalItem.id })
+            }
+            let newItems = pasteStackItems.filter { !originalIDs.contains($0.id) }
+            pasteStackItems = orderedExistingItems + newItems
         }
 
         let restoredSelectionID = deletedItems.first?.item.id
         self.lastDeletedItem = nil
         self.lastDeletedItems = []
+        lastDeletionPasteStackItems = []
         selectSingleItem(restoredSelectionID)
         if clipboardRepository != nil {
             repositoryNeedsBootstrap = false
@@ -4149,10 +4170,12 @@ private struct PasteBuddyDedupeKey: Hashable {
 public struct DeletedClipboardItem: Equatable, Sendable {
     public var item: ClipboardItem
     public var pinboardIDs: [UUID]
+    public var pasteStackIndex: Int?
 
-    public init(item: ClipboardItem, pinboardIDs: [UUID]) {
+    public init(item: ClipboardItem, pinboardIDs: [UUID], pasteStackIndex: Int? = nil) {
         self.item = item
         self.pinboardIDs = pinboardIDs
+        self.pasteStackIndex = pasteStackIndex
     }
 }
 

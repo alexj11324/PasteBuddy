@@ -3,8 +3,8 @@ import PasteBuddyCore
 import SwiftUI
 
 private enum ClipboardSidePanelMetrics {
-    static let rowHeight: CGFloat = 82
-    static let thumbnailSize: CGFloat = 42
+    static let rowHeight: CGFloat = 60
+    static let thumbnailSize: CGFloat = 34
     static let previewMaxWidth: CGFloat = 640
     static let sourceAppSuggestionWidth: CGFloat = 220
 }
@@ -33,6 +33,7 @@ struct ClipboardSidePanelView: View {
     @Binding var isPinned: Bool
     let directPasteItem: @MainActor (ClipboardItem, PasteFormat) async -> DirectPasteResult
     let directPasteItems: @MainActor ([ClipboardItem], PasteFormat) async -> DirectPasteResult
+    let reloadClipboardHistory: @MainActor () async -> Void
     let onDismiss: () -> Void
     let onDismissImmediately: () -> Void
 
@@ -47,6 +48,10 @@ struct ClipboardSidePanelView: View {
     @State private var previewRequestID: UUID?
     @State private var pinnedState: Bool?
     @State private var timestampReference = Date()
+    @State private var isFiltersHovered = false
+    @State private var isMoreActionsHovered = false
+    @State private var showsUndoDeleteBanner = false
+    @State private var undoBannerHideTask: Task<Void, Never>?
     var body: some View {
         VStack(spacing: 0) {
             toolbar
@@ -72,6 +77,7 @@ struct ClipboardSidePanelView: View {
             sidePageTask = nil
             paging.trimToInitialPage()
             dismissPreparedPreview()
+            dismissUndoDeleteBanner()
         }
         .onChange(of: queryState) {
             refreshSideItems()
@@ -84,13 +90,7 @@ struct ClipboardSidePanelView: View {
         .focusEffectDisabled()
         .focused($isListFocused)
         .onCopyCommand {
-            let items = selectedItemsInDisplayOrder
-            return ClipboardPanelCopyCoordinator.itemProviders(
-                for: items,
-                sourceWindow: NSApp.keyWindow
-            ) { item in
-                await store.hydratedItem(for: item)
-            }
+            copyCommandItemProviders()
         }
         .onReceive(NotificationCenter.default.publisher(for: .pasteBuddyCopyPanelSelection)) { _ in
             copySelectedItems()
@@ -112,6 +112,22 @@ struct ClipboardSidePanelView: View {
             toggleSelectedItemPreview()
             request.markHandled()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .pasteBuddyPanelDeleteKey)) { notification in
+            guard let request = notification.object as? ClipboardPanelDeleteKeyRequest,
+                  !isSearchFocused,
+                  interaction.previewedID == nil,
+                  deleteSelectedItems() else { return }
+            request.markHandled()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .pasteBuddyPanelUndoDelete)) { notification in
+            guard let request = notification.object as? ClipboardPanelUndoKeyRequest,
+                  !isSearchFocused,
+                  interaction.previewedID == nil,
+                  store.canUndoDelete else { return }
+            undoLastDeletion()
+            request.markHandled()
+        }
+        .onPasteBuddyOpenSettingsCommand(perform: openSettingsFromPanel)
         .onReceive(NotificationCenter.default.publisher(for: .pasteBuddyPanelQuickPaste)) { notification in
             guard let request = notification.object as? ClipboardPanelQuickPasteRequest,
                   ClipboardPanelHistoryAvailability.allowsActions(
@@ -144,7 +160,6 @@ struct ClipboardSidePanelView: View {
                     setPinned(!effectivePinned)
                 } label: {
                     ShelfToolbarCircleIcon(systemName: effectivePinned ? "pin.fill" : "pin")
-                        .rotationEffect(.degrees(45))
                 }
                 .buttonStyle(.plain)
                 .labelStyle(.iconOnly)
@@ -157,23 +172,81 @@ struct ClipboardSidePanelView: View {
                 ClipboardPanelFiltersMenu(store: store)
                     .labelStyle(.iconOnly)
                     .buttonStyle(.plain)
-                    .frame(width: 30, height: 30)
+                    .frame(width: 42, height: 38)
+                    .background {
+                        Circle()
+                            .fill(Color.primary.opacity(isFiltersHovered ? 0.12 : 0.055))
+                            .frame(width: 34, height: 34)
+                    }
+                    .overlay {
+                        Circle()
+                            .strokeBorder(.primary.opacity(isFiltersHovered ? 0.14 : 0.075), lineWidth: 1)
+                            .frame(width: 34, height: 34)
+                    }
+                    .contentShape(Circle())
+                    .onHover { isFiltersHovered = $0 }
 
-                Button {
-                    store.clearRequestedSettingsDestination()
-                    onDismissImmediately()
-                    openSettings()
-                    NSApp.activate(ignoringOtherApps: true)
+                Menu {
+                    Button {
+                        reloadHistory()
+                    } label: {
+                        Label("action.reload_clipboard_history", systemImage: "arrow.clockwise")
+                    }
+
+                    Button {
+                        store.toggleCapturePaused()
+                    } label: {
+                        Label(
+                            localized(store.isCapturePaused ? "action.resume_capture" : "action.pause_capture"),
+                            systemImage: store.isCapturePaused ? "play.fill" : "pause.fill"
+                        )
+                    }
+                    .keyboardShortcut("t", modifiers: [.command])
+
+                    Button {
+                        undoLastDeletion()
+                    } label: {
+                        Label("action.undo_delete", systemImage: "arrow.uturn.backward")
+                    }
+                    .keyboardShortcut("z", modifiers: [.command])
+                    .disabled(!store.canUndoDelete)
+
+                    Divider()
+
+                    Button {
+                        openSettingsFromPanel()
+                    } label: {
+                        Label("action.open_settings", systemImage: "gearshape")
+                    }
+                    .keyboardShortcut(",", modifiers: [.command])
                 } label: {
-                    ShelfToolbarCircleIcon(systemName: "gearshape")
+                    Label("label.more_actions", systemImage: "ellipsis")
                 }
-                .buttonStyle(.plain)
                 .labelStyle(.iconOnly)
-                .help(localized("action.open_settings"))
-                .accessibilityLabel(localized("action.open_settings"))
+                .buttonStyle(.plain)
+                .frame(width: 42, height: 38)
+                .background {
+                    Circle()
+                        .fill(Color.primary.opacity(isMoreActionsHovered ? 0.12 : 0.055))
+                        .frame(width: 34, height: 34)
+                }
+                .overlay {
+                    Circle()
+                        .strokeBorder(.primary.opacity(isMoreActionsHovered ? 0.14 : 0.075), lineWidth: 1)
+                        .frame(width: 34, height: 34)
+                }
+                .contentShape(Circle())
+                .onHover { isMoreActionsHovered = $0 }
+                .help(localized("label.more_actions"))
+                .accessibilityLabel(localized("label.more_actions"))
             }
 
             quickFilterStrip
+
+            if store.isCapturePaused || !visibleActiveFilterSummaries.isEmpty {
+                activeFilterStrip
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
         }
     }
 
@@ -193,7 +266,7 @@ struct ClipboardSidePanelView: View {
 
             TextField("", text: $store.searchQuery, prompt: Text(localized("label.search_or_app")))
                 .textFieldStyle(.plain)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: 13, weight: .regular))
                 .focused($isSearchFocused)
                 .onTapGesture {
                     setSearchFocused(true)
@@ -212,16 +285,21 @@ struct ClipboardSidePanelView: View {
                 }
                 .buttonStyle(.plain)
                 .help(localized("action.clear_search"))
+                .accessibilityLabel(localized("action.clear_search"))
             }
 
         }
         .padding(.leading, 12)
         .padding(.trailing, hasSearchText ? 8 : 12)
         .frame(height: 36)
-        .pasteBuddyNativeGlass()
-        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .contentShape(Capsule())
         .onTapGesture {
             setSearchFocused(true)
+        }
+        .pasteBuddyNativeGlass()
+        .overlay {
+            Capsule()
+                .strokeBorder(Color.primary.opacity(isSearchFocused ? 0.28 : 0.16), lineWidth: 1)
         }
         .background {
             SourceAppSuggestionPanelPresenter(
@@ -240,9 +318,72 @@ struct ClipboardSidePanelView: View {
         }
     }
 
+    private var visibleActiveFilterSummaries: [ClipboardFilterDescriptor] {
+        store.activeFilterSummaries.filter { descriptor in
+            if descriptor.kind == .sourceApp, store.sourceAppFilter != nil {
+                return false
+            }
+            if descriptor.kind == .contentType,
+               let selectedSmartCategory,
+               descriptor.value == selectedSmartCategory.matchedContentType.rawValue {
+                return false
+            }
+            return true
+        }
+    }
+
+    private var selectedSmartCategory: SmartPinboardCategory? {
+        guard case .pinboard(let pinboardID) = sideScope else { return nil }
+        return SmartPinboardCategory.allCases.first {
+            store.smartPinboard(for: $0)?.id == pinboardID
+        }
+    }
+
+    private var activeFilterStrip: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 6) {
+                if store.isCapturePaused {
+                    Label("label.capture_paused", systemImage: "pause.fill")
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.orange)
+                        .lineLimit(1)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4)
+                        .background(Color.orange.opacity(0.14), in: Capsule())
+                        .accessibilityLabel(Text("label.capture_paused"))
+                }
+
+                if !visibleActiveFilterSummaries.isEmpty {
+                    Image(systemName: "line.3.horizontal.decrease.circle")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel(Text("label.active_clipboard_filters"))
+                }
+
+                ForEach(visibleActiveFilterSummaries) { descriptor in
+                    Button {
+                        clearFilter(descriptor)
+                    } label: {
+                        Label(descriptor.title, systemImage: "xmark.circle.fill")
+                            .font(.caption2.weight(.medium))
+                            .lineLimit(1)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .background(.quaternary, in: Capsule())
+                    .help(localized("action.remove_clipboard_filter"))
+                }
+            }
+            .padding(.horizontal, 2)
+        }
+        .scrollIndicators(.never, axes: .horizontal)
+        .frame(height: 22)
+    }
+
     private var quickFilterStrip: some View {
         let collectionOrder = store.collectionOrder.filter { $0 != .pasteStack }
-        return HStack(spacing: 8) {
+        return HStack(spacing: 6) {
             ClipboardCollectionStrip(
                 items: collectionOrder.compactMap {
                     collectionStripItem(for: $0, in: collectionOrder)
@@ -256,8 +397,8 @@ struct ClipboardSidePanelView: View {
                 createNamedPinboard()
             } label: {
                 Image(systemName: "plus")
-                    .font(.system(size: 16, weight: .medium))
-                    .frame(width: 30, height: 30)
+                    .font(.system(size: 14, weight: .semibold))
+                    .frame(width: 26, height: 26)
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
@@ -282,7 +423,7 @@ struct ClipboardSidePanelView: View {
         case .history:
             return ClipboardCollectionStripItem(
                 id: collection,
-                title: localized("label.clipboard"),
+                title: localized("label.all"),
                 isSelected: sideScope == .history,
                 onDropPayloads: { dropItems($0, into: .history) },
                 canMoveLeft: canMoveLeft,
@@ -329,8 +470,15 @@ struct ClipboardSidePanelView: View {
         setSideScope(.pinboard(pinboard.id))
     }
 
+    private func openSettingsFromPanel() {
+        store.clearRequestedSettingsDestination()
+        onDismissImmediately()
+        openSettings()
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
     private var itemList: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             if isLoadingSidePage, sideScope != .pasteStack, renderedItems.isEmpty {
                 ProgressView()
                     .controlSize(.large)
@@ -356,7 +504,7 @@ struct ClipboardSidePanelView: View {
                     selectedIDs: interaction.selectedIDs,
                     primarySelectedID: interaction.primarySelectedID,
                     itemSize: CGSize(width: 324, height: ClipboardSidePanelMetrics.rowHeight),
-                    spacing: 10,
+                    spacing: 6,
                     direction: .vertical,
                     previewedID: interaction.previewedID,
                     previewArrowEdge: .trailing,
@@ -383,6 +531,9 @@ struct ClipboardSidePanelView: View {
                             onPin: { pinboardID in
                                 store.pinItem(item.id, to: pinboardID)
                             },
+                            onUnpin: { pinboardID in
+                                store.removeItem(item.id, fromPinboard: pinboardID)
+                            },
                             onScreenPin: {
                                 Task { @MainActor in
                                     ScreenPinController.shared.pin(
@@ -391,7 +542,7 @@ struct ClipboardSidePanelView: View {
                                 }
                             },
                             onDelete: {
-                                store.removeItem(item.id)
+                                deleteItem(item)
                             },
                             pinboards: store.userPinboards
                         )
@@ -436,6 +587,16 @@ struct ClipboardSidePanelView: View {
 
         }
         .padding(.vertical, 10)
+        .overlay(alignment: .bottom) {
+            if showsUndoDeleteBanner {
+                ClipboardUndoDeleteBanner(
+                    onUndo: undoLastDeletion,
+                    onDismiss: dismissUndoDeleteBanner
+                )
+                .padding(.bottom, 6)
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+        }
     }
 
     private var queryState: ClipboardSidePanelQueryState {
@@ -495,14 +656,38 @@ struct ClipboardSidePanelView: View {
         if sideScope != .pasteStack, let error = store.historyQueryErrorMessage {
             return error
         }
-        return sideScope == .pasteStack ? localized("action.paste_stack_is_empty") : localized("label.no_clipboard_items")
+        if sideScope == .pasteStack {
+            return localized("action.paste_stack_is_empty")
+        }
+        if isEmptyBecauseOfSearchOrFilters {
+            return localized("label.no_matching_items")
+        }
+        if let category = currentSmartCategory {
+            return localized("format.empty_smart_collection_title", localized(category.displayName))
+        }
+        if case .pinboard = sideScope {
+            return localized("label.pinboard_is_empty")
+        }
+        return localized("label.no_clipboard_items")
     }
 
     private var emptySystemImage: String {
         if sideScope != .pasteStack, store.historyQueryErrorMessage != nil {
             return "exclamationmark.triangle"
         }
-        return sideScope == .pasteStack ? "tray" : "doc.on.clipboard"
+        if sideScope == .pasteStack {
+            return "tray"
+        }
+        if isEmptyBecauseOfSearchOrFilters {
+            return "magnifyingglass"
+        }
+        if let category = currentSmartCategory {
+            return category.systemImageName
+        }
+        if case .pinboard = sideScope {
+            return "pin"
+        }
+        return "doc.on.clipboard"
     }
 
     private var emptyDescription: String {
@@ -512,7 +697,27 @@ struct ClipboardSidePanelView: View {
         if sideScope == .pasteStack {
             return store.isPasteStackActive ? localized("message.new_copies_will_appear_here") : localized("message.start_collecting_copied_items")
         }
+        if isEmptyBecauseOfSearchOrFilters {
+            return localized("message.no_matching_items_try_another_search_or_clear_filters")
+        }
+        if currentSmartCategory != nil {
+            return localized("message.copy_matching_content_or_drag_items_here")
+        }
+        if case .pinboard = sideScope {
+            return localized("message.pin_items_or_drag_them_here")
+        }
         return localized("message.copy_text_links_images_or_files_to")
+    }
+
+    private var isEmptyBecauseOfSearchOrFilters: Bool {
+        hasSearchText || store.hasActiveFilters
+    }
+
+    private var currentSmartCategory: SmartPinboardCategory? {
+        guard case .pinboard(let id) = sideScope else { return nil }
+        return SmartPinboardCategory.allCases.first { category in
+            store.smartPinboard(for: category)?.id == id
+        }
     }
 
     private func refreshSideItems() {
@@ -600,8 +805,7 @@ struct ClipboardSidePanelView: View {
             pinboardIDs: store.userPinboards.map(\.id),
             direction: direction
         ) else { return }
-        dismissPreparedPreview()
-        sideScope = destination
+        setSideScope(destination)
     }
 
     private func isSmartCategorySelected(_ category: SmartPinboardCategory) -> Bool {
@@ -661,6 +865,21 @@ struct ClipboardSidePanelView: View {
             setSideScope(.pinboard(pinboardID))
             return true
         }
+    }
+
+    private func clearFilter(_ descriptor: ClipboardFilterDescriptor) {
+        dismissPreparedPreview()
+        switch descriptor.kind {
+        case .contentType:
+            store.contentTypeFilter = nil
+        case .sourceApp:
+            store.sourceAppFilter = nil
+        case .device:
+            store.deviceFilter = nil
+        case .date:
+            store.dateFilter = .any
+        }
+        refreshSideItems()
     }
 
     private func droppedItemIDs(from payloads: [PinboardItemDragPayload]) -> [UUID] {
@@ -732,22 +951,11 @@ struct ClipboardSidePanelView: View {
             }
         }
 
-        if modifiers == .command {
-            let characters = keyPress.characters.lowercased()
-            if characters == "f" {
-                setSearchFocused(true)
-                return .handled
-            }
-            if let index = Int(characters), (1...9).contains(index),
-               ClipboardPanelHistoryAvailability.allowsActions(
-                   scope: sideScope,
-                   errorMessage: store.historyQueryErrorMessage
-               ),
-               let item = store.quickPasteItem(atOneBasedIndex: index, in: sideScope) {
-                pasteItem(item, format: store.defaultPasteFormat)
-                return .handled
-            }
+        if modifiers == .command, keyPress.characters.lowercased() == "f" {
+            setSearchFocused(true)
+            return .handled
         }
+
 
         if ClipboardPanelSearchInput.accepts(modifiers), !isSearchFocused, beginSearch(with: keyPress.characters) {
             return .handled
@@ -815,6 +1023,58 @@ struct ClipboardSidePanelView: View {
         interaction.dismissPreview(for: id)
         previewRequestID = nil
         preparedPreview = nil
+    }
+
+    private func copyCommandItemProviders() -> [NSItemProvider] {
+        ClipboardPanelCopyCoordinator.itemProviders(
+            for: selectedItemsInDisplayOrder,
+            sourceWindow: NSApp.keyWindow
+        ) { item in
+            await store.hydratedItem(for: item)
+        }
+    }
+
+    private func deleteItem(_ item: ClipboardItem) {
+        dismissPreparedPreview()
+        store.removeItems([item.id])
+        presentUndoDeleteBanner()
+    }
+
+    private func deleteSelectedItems() -> Bool {
+        let items = selectedItemsInDisplayOrder
+        guard !items.isEmpty else { return false }
+        dismissPreparedPreview()
+        store.removeItems(items.map(\.id))
+        presentUndoDeleteBanner()
+        return true
+    }
+
+    private func undoLastDeletion() {
+        store.undoLastDeletion()
+        dismissUndoDeleteBanner()
+    }
+
+    private func presentUndoDeleteBanner() {
+        undoBannerHideTask?.cancel()
+        showsUndoDeleteBanner = true
+        undoBannerHideTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(10))
+            guard !Task.isCancelled else { return }
+            showsUndoDeleteBanner = false
+        }
+    }
+
+    private func dismissUndoDeleteBanner() {
+        undoBannerHideTask?.cancel()
+        undoBannerHideTask = nil
+        showsUndoDeleteBanner = false
+    }
+
+    private func reloadHistory() {
+        Task { @MainActor in
+            await reloadClipboardHistory()
+            refreshSideItems()
+        }
     }
 
     private func pasteSelected(format: PasteFormat) {
@@ -926,9 +1186,12 @@ private struct ClipboardSidePanelListRow: View {
     let onPaste: (PasteFormat) -> Void
     let onCopy: (PasteFormat) -> Void
     let onPin: (UUID) -> Void
+    let onUnpin: (UUID) -> Void
     let onScreenPin: () -> Void
     let onDelete: () -> Void
     let pinboards: [Pinboard]
+
+    @State private var isHovered = false
 
     var body: some View {
         let formatter = HistoryCardTimestampFormatter(
@@ -939,7 +1202,7 @@ private struct ClipboardSidePanelListRow: View {
             formatter: formatter
         )
 
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             SourceApplicationIconBadge(item: item, size: ClipboardSidePanelMetrics.thumbnailSize)
                 .frame(width: ClipboardSidePanelMetrics.thumbnailSize, height: ClipboardSidePanelMetrics.thumbnailSize)
 
@@ -952,61 +1215,41 @@ private struct ClipboardSidePanelListRow: View {
             Spacer(minLength: 8)
 
             Text(timestamp.visibleText)
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(size: 11, weight: .regular))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .layoutPriority(1)
 
-            Image(systemName: "ellipsis.circle")
-                .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(.secondary)
+            Menu {
+                rowActionMenu
+            } label: {
+                Label("label.item_actions", systemImage: "ellipsis.circle")
+                    .labelStyle(.iconOnly)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 24, height: 24)
+                    .contentShape(Circle())
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .accessibilityLabel(NSLocalizedString("label.item_actions", comment: ""))
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 10)
         .frame(height: ClipboardSidePanelMetrics.rowHeight)
         .background {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color(nsColor: .windowBackgroundColor).opacity(isSelected ? 0.82 : 0.44))
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(isSelected ? Color.accentColor.opacity(0.1) : Color.primary.opacity(isHovered ? 0.045 : 0))
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(isSelected ? Color.accentColor.opacity(0.90) : Color.primary.opacity(0.08), lineWidth: isSelected ? 2 : 1)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(isSelected ? Color.accentColor.opacity(0.1) : Color.clear, lineWidth: 1)
         }
+        .onHover { isHovered = $0 }
         .contextMenu {
-            Button("action.paste") {
-                onPaste(defaultPasteFormat)
-            }
-            Button("action.paste_as_plain_text") {
-                onPaste(.plainText)
-            }
-            Button("action.copy") {
-                onCopy(.original)
-            }
-            Button("action.copy_as_plain_text") {
-                onCopy(.plainText)
-            }
-            if let url = item.openableURL {
-                Button("action.open") {
-                    NSWorkspace.shared.open(url)
-                }
-            }
-            Divider()
-            Button("action.pin_to_screen") {
-                onScreenPin()
-            }
-            Menu("action.pin") {
-                ForEach(pinboards) { pinboard in
-                    Button(pinboard.name) {
-                        onPin(pinboard.id)
-                    }
-                }
-            }
-            Button("action.delete", role: .destructive) {
-                onDelete()
-            }
+            rowActionMenu
         }
-        .accessibilityElement(children: .ignore)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("clipboard-side-panel-row-\(item.id.uuidString)")
         .accessibilityLabel(
             "\(item.title), \(NSLocalizedString(item.presentationContentType.displayName, comment: "")), \(timestamp.accessibilityText)"
@@ -1015,6 +1258,53 @@ private struct ClipboardSidePanelListRow: View {
         .accessibilityHint(NSLocalizedString("message.press_space_to_preview_press_return_to", comment: ""))
     }
 
+    @ViewBuilder
+    private var rowActionMenu: some View {
+        Button("action.paste") {
+            onPaste(defaultPasteFormat)
+        }
+        Button("action.paste_as_plain_text") {
+            onPaste(.plainText)
+        }
+        Button("action.copy") {
+            onCopy(.original)
+        }
+        Button("action.copy_as_plain_text") {
+            onCopy(.plainText)
+        }
+        if let url = item.openableURL {
+            Button("action.open") {
+                NSWorkspace.shared.open(url)
+            }
+        }
+        Divider()
+        Button("action.pin_to_screen") {
+            onScreenPin()
+        }
+        Menu("action.pin") {
+            ForEach(pinboards) { pinboard in
+                let isPinned = pinboard.itemIDs.contains(item.id)
+                Button {
+                    if isPinned {
+                        onUnpin(pinboard.id)
+                    } else {
+                        onPin(pinboard.id)
+                    }
+                } label: {
+                    Label {
+                        Text(pinboard.name)
+                    } icon: {
+                        if isPinned {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+            }
+        }
+        Button("action.delete", role: .destructive) {
+            onDelete()
+        }
+    }
 }
 
 private struct ClipboardSidePanelContentPreview: View {
@@ -1031,7 +1321,7 @@ private struct ClipboardSidePanelContentPreview: View {
                     ClipboardSidePanelImagePreview(item: item, imageDataProvider: imageDataProvider)
                 }
                 Text(primaryText)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 13, weight: .regular))
                     .foregroundStyle(.primary)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1064,7 +1354,7 @@ private struct ClipboardSidePanelImagePreview: View {
     var body: some View {
         let previewSize = ClipboardImageCache.fittedDisplaySize(
             for: ClipboardImageCache.imageSize(for: item),
-            within: CGSize(width: 72, height: 54)
+            within: CGSize(width: 58, height: 40)
         )
 
         ClipboardImageThumbnailView(

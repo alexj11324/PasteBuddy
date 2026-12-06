@@ -392,6 +392,8 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(buildScript.contains("Stable development app does not match the current integrated commit"))
         XCTAssertTrue(buildScript.contains("shelf|side-panel)"))
         XCTAssertTrue(buildScript.contains("CFBundleURLTypes"))
+        XCTAssertTrue(buildScript.contains("UTExportedTypeDeclarations"))
+        XCTAssertTrue(buildScript.contains("app.pastebuddy.pinboard-item-ids"))
         XCTAssertTrue(buildScript.contains("\"CFBundleURLSchemes\":[\"pastebuddy-dev\"]"))
         XCTAssertFalse(buildScript.contains("--open-capture"))
         XCTAssertFalse(buildScript.contains("NSScreenCaptureUsageDescription"))
@@ -905,6 +907,74 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         }
     }
 
+    func testClipboardPanelDeleteKeyRoutesAtTheWindowLevel() throws {
+        XCTAssertTrue(
+            ClipboardPanelDeleteKeyCommand.matches(
+                keyCode: UInt16(kVK_Delete),
+                modifierFlags: []
+            )
+        )
+        XCTAssertTrue(
+            ClipboardPanelDeleteKeyCommand.matches(
+                keyCode: UInt16(kVK_ForwardDelete),
+                modifierFlags: [.function, .numericPad]
+            )
+        )
+        XCTAssertFalse(
+            ClipboardPanelDeleteKeyCommand.matches(
+                keyCode: UInt16(kVK_Delete),
+                modifierFlags: [.command]
+            )
+        )
+        XCTAssertFalse(
+            ClipboardPanelDeleteKeyCommand.matches(
+                keyCode: UInt16(kVK_ANSI_A),
+                modifierFlags: []
+            )
+        )
+        XCTAssertTrue(
+            ClipboardPanelUndoKeyCommand.matches(
+                charactersIgnoringModifiers: "z",
+                modifierFlags: [.command]
+            )
+        )
+        XCTAssertFalse(
+            ClipboardPanelUndoKeyCommand.matches(
+                charactersIgnoringModifiers: "z",
+                modifierFlags: [.command, .shift]
+            )
+        )
+        XCTAssertFalse(
+            ClipboardPanelUndoKeyCommand.matches(
+                charactersIgnoringModifiers: "y",
+                modifierFlags: [.command]
+            )
+        )
+
+        let request = ClipboardPanelDeleteKeyRequest()
+        XCTAssertFalse(request.isHandled)
+        request.markHandled()
+        XCTAssertTrue(request.isHandled)
+
+        let controllerSource = try sourceFileContents("Sources/PasteBuddy/App/ClipboardShelfPanelController.swift")
+        XCTAssertTrue(controllerSource.contains("!event.isARepeat"))
+        XCTAssertTrue(controllerSource.contains("PinboardItemDragPayload.activeInProcessPayload = nil"))
+        XCTAssertTrue(controllerSource.contains("ClipboardPanelDeleteKeyCommand.matches("))
+        XCTAssertTrue(controllerSource.contains("NotificationCenter.default.post(name: .pasteBuddyPanelDeleteKey"))
+        for path in [
+            "Sources/PasteBuddy/Views/ClipboardShelfPanelView.swift",
+            "Sources/PasteBuddy/Views/ClipboardSidePanelView.swift",
+        ] {
+            let source = try sourceFileContents(path)
+            XCTAssertTrue(source.contains("NotificationCenter.default.publisher(for: .pasteBuddyPanelDeleteKey)"))
+            XCTAssertTrue(source.contains("deleteSelectedItems()"))
+            XCTAssertTrue(source.contains("pasteBuddyPanelUndoDelete"))
+            XCTAssertTrue(source.contains("store.undoLastDeletion()"))
+            XCTAssertTrue(source.contains("!isSearchFocused"))
+            XCTAssertTrue(source.contains("request.markHandled()"))
+        }
+    }
+
     func testShelfTreatsPopoverWindowsAsAuxiliaryPreviewWindows() {
         XCTAssertTrue(ClipboardShelfPanelController.isShelfAuxiliaryWindowClassName("NSPopoverWindow"))
         XCTAssertTrue(ClipboardShelfPanelController.isShelfAuxiliaryWindowClassName("_TtC7SwiftUI19PlatformPopoverHost"))
@@ -1119,7 +1189,8 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
     func testShelfLayoutPolicyContainsEveryRegionAndCardAcrossDisplays() {
         let shelfSource = try? sourceFileContents("Sources/PasteBuddy/Views/ClipboardShelfPanelView.swift")
         let controllerSource = try? sourceFileContents("Sources/PasteBuddy/App/ClipboardShelfPanelController.swift")
-        XCTAssertTrue(shelfSource?.contains(".onChange(of: visibleActiveFilterSummaries.count)") == true)
+        XCTAssertTrue(shelfSource?.contains(".onChange(of: activeToolbarStatusCount)") == true)
+        XCTAssertTrue(shelfSource?.contains("visibleActiveFilterSummaries.count + (store.isCapturePaused ? 1 : 0)") == true)
         XCTAssertTrue(shelfSource?.contains("onLayoutChange()") == true)
         XCTAssertTrue(controllerSource?.contains("self.positionVisiblePanel(panel)") == true)
 
@@ -1737,7 +1808,7 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(controllerSource.contains("resetPanelPresentationState()"))
         XCTAssertTrue(controllerSource.contains("store.selectSingleItem(store.filteredItems(for: store.selectedScope).first?.id)"))
         XCTAssertTrue(controllerSource.contains("closeShelfAuxiliaryWindows()"))
-        XCTAssertTrue(controllerSource.contains("for window in NSApp.windows where Self.isShelfAuxiliaryWindow(window)"))
+        XCTAssertTrue(controllerSource.contains("window.identifier?.rawValue != ClipboardShelfWindowIdentifiers.modalDialog"))
     }
 
     func testShelfExpandedImagePreviewHydratesFullAssetAndOwnsContextualOCR() throws {
@@ -2089,7 +2160,7 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(stripSource.contains("onDropPayloads: { dropItems($0, into: .smartCategory(category)) }"))
         XCTAssertTrue(stripSource.contains("onDropPayloads: { dropItems($0, into: .pinboard(pinboard.id)) }"))
         XCTAssertTrue(bridgeSource.contains("UTType.pasteBuddyPinboardItemIDs.identifier"))
-        XCTAssertTrue(bridgeSource.contains("registerForDraggedTypes(["))
+        XCTAssertTrue(bridgeSource.contains("registerForDraggedTypes("))
         XCTAssertTrue(bridgeSource.contains("acceptDrop draggingInfo: NSDraggingInfo"))
         XCTAssertTrue(bridgeSource.contains("JSONDecoder().decode(PinboardItemDragPayload.self"))
         XCTAssertTrue(source.contains("store.pinItems(ids, to: pinboardID)"))
@@ -2510,13 +2581,8 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         let generalStart = try XCTUnwrap(source.range(of: "private var generalSettings"))
         let privacyStart = try XCTUnwrap(source.range(of: "private var privacySettings"))
         let shortcutsStart = try XCTUnwrap(source.range(of: "private var shortcutSettings"))
-        let mcpIconStart = try XCTUnwrap(source.range(of: "private struct MCPBrandIcon"))
-        let settingsToggleLabelStart = try XCTUnwrap(
-            source.range(of: "private struct SettingsToggleLabel", range: mcpIconStart.upperBound..<source.endIndex)
-        )
         let generalSource = String(source[generalStart.lowerBound..<privacyStart.lowerBound])
         let privacySource = String(source[privacyStart.lowerBound..<shortcutsStart.lowerBound])
-        let mcpIconSource = String(source[mcpIconStart.lowerBound..<settingsToggleLabelStart.lowerBound])
 
         XCTAssertTrue(source.contains("NavigationSplitView"))
         XCTAssertFalse(source.contains(".toolbarBackgroundVisibility(.visible, for: .windowToolbar)"))
@@ -2546,9 +2612,9 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(source.contains("SliderTick(4)"))
         XCTAssertTrue(source.contains("label: {\n                    EmptyView()"))
         XCTAssertTrue(source.contains("onEditingChanged: retentionSliderEditingChanged\n            )\n            .labelsHidden()"))
-        XCTAssertTrue(source.contains("if retentionSliderIsEditing"))
-        XCTAssertTrue(source.contains("Text(retentionOption.localizedTitle)\n                    .frame(maxWidth: .infinity, alignment: .center)"))
-        XCTAssertTrue(source.contains(".frame(height: 22)\n                    .accessibilityHidden(true)"))
+        XCTAssertFalse(source.contains("if retentionSliderIsEditing {\n                Text(retentionOption.localizedTitle)"))
+        XCTAssertTrue(source.contains("Text(retentionOption.localizedTitle)\n                .font(.callout.weight(.medium))\n                .frame(maxWidth: .infinity, alignment: .center)"))
+        XCTAssertTrue(source.contains(".accessibilityHidden(true)\n\n            retentionAnchorLabels"))
         XCTAssertFalse(source.contains("retentionLabelPosition(in width: CGFloat)"))
         XCTAssertFalse(source.contains("if #available(macOS 26.0, *)"))
         XCTAssertTrue(source.contains("case privacy"))
@@ -2556,12 +2622,9 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(source.contains("self = .privacy"))
         XCTAssertTrue(source.contains("case .sync:"))
         XCTAssertTrue(source.contains("self = .integrations"))
-        XCTAssertTrue(source.contains("Image(\"mcp-brand-base\", bundle: .module)"))
-        XCTAssertTrue(source.contains("Image(\"mcp-brand-inset\", bundle: .module)"))
-        XCTAssertTrue(source.contains(".renderingMode(.template)"))
-        XCTAssertTrue(source.contains("MCPBrandIcon()"))
-        XCTAssertFalse(mcpIconSource.contains(".foregroundStyle"))
-        XCTAssertFalse(mcpIconSource.contains(".foregroundColor"))
+        XCTAssertFalse(source.contains("MCPBrandIcon"))
+        XCTAssertFalse(source.contains("Image(\"mcp-brand-base\", bundle: .module)"))
+        XCTAssertFalse(source.contains("Image(\"mcp-brand-inset\", bundle: .module)"))
         XCTAssertFalse(source.contains("\"paperclip\""))
         XCTAssertTrue(generalSource.contains("label.launch_at_login"))
         XCTAssertTrue(generalSource.contains("label.panel_style"))
@@ -2907,6 +2970,7 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
             XCTAssertTrue(entitlements.contains("iCloud.com.alexjiang.PasteBuddy"), path)
         }
     }
+
 
     func testPanelHotKeyMatcherSeparatesSidePanelAndShelfActions() {
         XCTAssertTrue(
@@ -3324,6 +3388,7 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         let controllerSource = try sourceFileContents("Sources/PasteBuddy/App/ClipboardShelfPanelController.swift")
         let shelfSource = try sourceFileContents("Sources/PasteBuddy/Views/ClipboardShelfPanelView.swift")
         let filtersSource = try sourceFileContents("Sources/PasteBuddy/Views/ClipboardPanelFiltersMenu.swift")
+        let mobileSource = try sourceFileContents("Sources/PasteBuddyMobile/MobileClipboardBrowserView.swift")
 
         XCTAssertTrue(source.contains("struct ClipboardSidePanelView"))
         XCTAssertTrue(source.contains(".pasteBuddyBottomSheetSurface(cornerRadius: 28"))
@@ -3348,14 +3413,35 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(source.contains("openSettings()"))
         XCTAssertTrue(source.contains("NSApp.activate(ignoringOtherApps: true)"))
         XCTAssertFalse(source.contains("NSApp.setActivationPolicy(.regular)"))
-        XCTAssertTrue(source.contains("ShelfToolbarCircleIcon(systemName: \"gearshape\")"))
+        XCTAssertTrue(source.contains("Label(\"label.more_actions\", systemImage: \"ellipsis\")"))
         XCTAssertTrue(source.contains("ClipboardPanelFiltersMenu(store: store)"))
         XCTAssertTrue(filtersSource.contains("Label(\"label.filters\", systemImage: \"line.3.horizontal.decrease\")"))
         XCTAssertTrue(filtersSource.contains("Button(\"action.clear_filters\")"))
         XCTAssertTrue(filtersSource.contains(".disabled(!store.hasActiveFilters)"))
-        XCTAssertFalse(source.contains("store.toggleCapturePaused()"))
-        XCTAssertFalse(source.contains("store.undoLastDeletion()"))
-        XCTAssertTrue(source.contains("localized(\"label.clipboard\")"))
+        XCTAssertTrue(source.contains("store.toggleCapturePaused()"))
+        XCTAssertTrue(source.contains("store.undoLastDeletion()"))
+        XCTAssertTrue(source.contains("title: localized(\"label.all\")"))
+        XCTAssertTrue(shelfSource.contains("title: localized(\"label.all\")"))
+        XCTAssertTrue(source.contains(".keyboardShortcut(\",\", modifiers: [.command])"))
+        XCTAssertTrue(shelfSource.contains(".keyboardShortcut(\",\", modifiers: [.command])"))
+        XCTAssertTrue(controllerSource.contains("pasteBuddyPanelOpenSettings"))
+        XCTAssertTrue(source.contains("openSettingsFromPanel()"))
+        XCTAssertTrue(shelfSource.contains("openSettingsFromPanel()"))
+        XCTAssertTrue(source.contains("private var selectedSmartCategory: SmartPinboardCategory?"))
+        XCTAssertTrue(shelfSource.contains("private var selectedSmartCategory: SmartPinboardCategory?"))
+        XCTAssertTrue(source.contains("descriptor.value == selectedSmartCategory.matchedContentType.rawValue"))
+        XCTAssertTrue(shelfSource.contains("descriptor.value == selectedSmartCategory.matchedContentType.rawValue"))
+        XCTAssertFalse(source.contains("clearContentTypeFilterIfNeeded"))
+        XCTAssertFalse(shelfSource.contains("clearContentTypeFilterIfNeeded"))
+        XCTAssertTrue(mobileSource.contains("renameRoute = MobileItemActionRoute"))
+        XCTAssertTrue(mobileSource.contains("editRoute = MobileItemActionRoute"))
+        XCTAssertTrue(mobileSource.contains("store.renameItem(item.id, to: title)"))
+        XCTAssertTrue(mobileSource.contains("store.updateTextItem(item.id, to: text)"))
+        XCTAssertTrue(mobileSource.contains("store.undoLastDeletion()"))
+        XCTAssertTrue(mobileSource.contains("label.new_pinboard"))
+        XCTAssertTrue(mobileSource.contains("store.createPinboard(named: name)"))
+        XCTAssertTrue(mobileSource.contains("store.renamePinboard(pinboardID, to: name)"))
+        XCTAssertTrue(mobileSource.contains("store.deletePinboard(pinboard.id)"))
         XCTAssertFalse(source.contains("localized(\"action.paste_stack\")"))
         XCTAssertTrue(source.contains("case .smart(let category):"))
         XCTAssertTrue(source.contains("case .pinboard(let id):"))
@@ -3368,7 +3454,9 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertFalse(source.contains("label.new_text_item"))
         XCTAssertFalse(source.contains("label.today"))
         XCTAssertFalse(source.contains("label.filters"))
-        XCTAssertFalse(source.contains("action.reload_clipboard_history"))
+        XCTAssertTrue(source.contains("action.reload_clipboard_history"))
+        XCTAssertTrue(source.contains("pasteBuddyPanelDeleteKey"))
+        XCTAssertTrue(source.contains("deleteSelectedItems()"))
         XCTAssertTrue(source.contains("@Binding var isPinned: Bool"))
         XCTAssertFalse(source.contains("@State private var isPinnedVisual"))
         XCTAssertTrue(source.contains("@State private var pinnedState: Bool?"))
@@ -3443,11 +3531,32 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         let bridgeSource = try sourceFileContents("Sources/PasteBuddy/Views/ClipboardCollectionStrip.swift")
 
         XCTAssertEqual(shelfSource.components(separatedBy: ".scrollIndicators(.never, axes: .horizontal)").count - 1, 1)
-        XCTAssertFalse(sideSource.contains(".scrollIndicators(.never, axes: .horizontal)"))
+        XCTAssertTrue(sideSource.contains(".scrollIndicators(.never, axes: .horizontal)"))
         XCTAssertTrue(bridgeSource.contains("scrollView.hasHorizontalScroller = false"))
         XCTAssertTrue(bridgeSource.contains("scrollView.hasVerticalScroller = false"))
         XCTAssertFalse(shelfSource.contains(".scrollIndicators(.hidden)"))
         XCTAssertFalse(sideSource.contains(".scrollIndicators(.hidden)"))
+    }
+
+    func testShelfAndSidePanelExposeDeletionUndoAndCaptureStatusFeedback() throws {
+        let shelfSource = try sourceFileContents("Sources/PasteBuddy/Views/ClipboardShelfPanelView.swift")
+        let sideSource = try sourceFileContents("Sources/PasteBuddy/Views/ClipboardSidePanelView.swift")
+        let bannerSource = try sourceFileContents("Sources/PasteBuddy/Views/ClipboardUndoDeleteBanner.swift")
+
+        for source in [shelfSource, sideSource] {
+            XCTAssertTrue(source.contains("ClipboardUndoDeleteBanner("))
+            XCTAssertTrue(source.contains("presentUndoDeleteBanner()"))
+            XCTAssertTrue(source.contains("Task.sleep(for: .seconds(10))"))
+            XCTAssertTrue(source.contains("store.isCapturePaused"))
+            XCTAssertTrue(source.contains("Label(\"label.capture_paused\", systemImage: \"pause.fill\")"))
+            XCTAssertTrue(source.contains("deleteItem(item)"))
+            XCTAssertTrue(source.contains("store.removeItems([item.id])"))
+            XCTAssertTrue(source.contains("private func undoLastDeletion()"))
+        }
+        XCTAssertTrue(bannerSource.contains("message.clipboard_item_deleted"))
+        XCTAssertTrue(bannerSource.contains("action.undo_delete"))
+        XCTAssertTrue(bannerSource.contains("action.dismiss"))
+        XCTAssertTrue(bannerSource.contains(".pasteBuddyNativeGlass()"))
     }
 
     func testShelfAndSidePanelUsePagedLocalSelectionLists() throws {
