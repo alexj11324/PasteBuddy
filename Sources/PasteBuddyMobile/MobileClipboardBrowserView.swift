@@ -89,7 +89,7 @@ public struct MobileClipboardBrowserView: View {
             .navigationTitle("brand.pastebuddy")
         } content: {
             VStack(spacing: 0) {
-                if !usesCompactTimeline || isSearchPresented {
+                if !usesCompactTimeline || isSearchPresented || !store.searchQuery.isEmpty {
                     MobileCompactSearchBar(
                         query: $store.searchQuery,
                         isPresented: $isSearchPresented,
