@@ -3532,6 +3532,13 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         let promptSource = try sourceFileContents("Sources/PasteBuddy/Views/NewPinboardNamePrompt.swift")
         XCTAssertTrue(promptSource.contains("NSAlert()"))
         XCTAssertTrue(promptSource.contains("alert.runModal()"))
+        XCTAssertTrue(promptSource.contains("NSColorWell"))
+        XCTAssertTrue(promptSource.contains("colorHex: colorWell.color.pasteBuddyHexString"))
+        XCTAssertTrue(shelfSource.contains("colorHex: pinboard.colorHex"))
+        XCTAssertTrue(source.contains("colorHex: pinboard.colorHex"))
+        let stripSource = try sourceFileContents("Sources/PasteBuddy/Views/ClipboardCollectionStrip.swift")
+        XCTAssertTrue(stripSource.contains("Circle()"))
+        XCTAssertTrue(stripSource.contains("itemWidth(for: model.title, colorHex: model.colorHex)"))
     }
 
     func testSwiftUIShelfCollectionHasNoAppKitCollectionBridge() throws {

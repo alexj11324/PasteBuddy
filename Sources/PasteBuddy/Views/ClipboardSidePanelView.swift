@@ -424,6 +424,7 @@ struct ClipboardSidePanelView: View {
             return ClipboardCollectionStripItem(
                 id: collection,
                 title: localized("label.all"),
+                colorHex: nil,
                 isSelected: sideScope == .history,
                 onDropPayloads: { dropItems($0, into: .history) },
                 canMoveLeft: canMoveLeft,
@@ -438,6 +439,7 @@ struct ClipboardSidePanelView: View {
             return ClipboardCollectionStripItem(
                 id: collection,
                 title: localized(category.displayName),
+                colorHex: nil,
                 isSelected: isSmartCategorySelected(category),
                 onDropPayloads: { dropItems($0, into: .smartCategory(category)) },
                 canMoveLeft: canMoveLeft,
@@ -453,6 +455,7 @@ struct ClipboardSidePanelView: View {
             return ClipboardCollectionStripItem(
                 id: collection,
                 title: pinboard.name,
+                colorHex: pinboard.colorHex,
                 isSelected: sideScope == .pinboard(pinboard.id),
                 onDropPayloads: { dropItems($0, into: .pinboard(pinboard.id)) },
                 canMoveLeft: canMoveLeft,
@@ -465,8 +468,8 @@ struct ClipboardSidePanelView: View {
     }
 
     private func createNamedPinboard() {
-        guard let name = NewPinboardNamePrompt.run() else { return }
-        let pinboard = store.createPinboard(named: name)
+        guard let creation = NewPinboardNamePrompt.run() else { return }
+        let pinboard = store.createPinboard(named: creation.name, colorHex: creation.colorHex)
         setSideScope(.pinboard(pinboard.id))
     }
 
