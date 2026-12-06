@@ -1,6 +1,12 @@
 import CoreTransferable
 import PasteBuddyCore
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
+#if canImport(AppKit)
+import AppKit
+#endif
 import UniformTypeIdentifiers
 #if os(iOS) && canImport(VisionKit)
 import VisionKit
@@ -15,6 +21,9 @@ public struct MobileClipboardBrowserView: View {
     @State private var editRoute: MobileItemActionRoute?
     @State private var showsUndoDeleteBanner = false
     @State private var pinboardEditorRoute: MobilePinboardEditorRoute?
+    @State private var showsNewTextEditor = false
+    @State private var isSearchPresented = false
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     public init(store: PasteBuddyStore, irohSync: IrohClipboardSyncService? = nil) {
         self.store = store
@@ -82,7 +91,39 @@ public struct MobileClipboardBrowserView: View {
             VStack(spacing: 0) {
                 MobileActiveFilterBar(store: store)
 
-                List(store.filteredItems, selection: itemSelectionBinding) { item in
+                Group {
+                    if usesCompactTimeline {
+                        MobileClipboardTimelineGrid(
+                            items: store.filteredItems,
+                            selectedItemID: store.selectedItemID,
+                            pinboards: store.snapshot.pinboards,
+                            selectedScope: store.selectedScope,
+                            imageDataProvider: store.imageData,
+                            onSelect: { item in
+                                store.selectSingleItem(item.id)
+                            },
+                            onPreview: { item in
+                                previewRoute = MobilePreviewRoute(id: item.id)
+                            },
+                            onCopy: { item, format in
+                                MobilePasteboardWriter.copy(item, format: format)
+                            },
+                            onRename: { item in
+                                renameRoute = MobileItemActionRoute(id: item.id)
+                            },
+                            onEdit: { item in
+                                editRoute = MobileItemActionRoute(id: item.id)
+                            },
+                            onPin: { item, pinboardID in
+                                store.pinItem(item.id, to: pinboardID)
+                            },
+                            onUnpin: { item, pinboardID in
+                                store.removeItem(item.id, fromPinboard: pinboardID)
+                            },
+                            onDelete: deleteItem
+                        )
+                    } else {
+                        List(store.filteredItems, selection: itemSelectionBinding) { item in
                     MobileClipboardItemRow(item: item)
                         .tag(Optional(item.id))
                         .draggable(MobilePinboardItemDragPayload(ids: [item.id]))
@@ -161,6 +202,8 @@ public struct MobileClipboardBrowserView: View {
                             }
                         }
                 }
+                    }
+                }
                 .overlay(alignment: .bottom) {
                     if showsUndoDeleteBanner, store.canUndoDelete {
                         HStack(spacing: 10) {
@@ -181,8 +224,13 @@ public struct MobileClipboardBrowserView: View {
                     }
                 }
             }
+            .safeAreaInset(edge: .bottom) {
+                if usesCompactTimeline {
+                    compactBottomToolbar
+                }
+            }
             .navigationTitle(navigationTitle)
-            .searchable(text: $store.searchQuery, prompt: "Search clipboard")
+            .searchable(text: $store.searchQuery, isPresented: $isSearchPresented, prompt: "Search clipboard")
             .searchSuggestions {
                 ForEach(store.filterSuggestions) { suggestion in
                     Button {
@@ -229,10 +277,7 @@ public struct MobileClipboardBrowserView: View {
                     }
 
                     Button {
-                        store.load()
-                        if let item = MobilePasteboardWriter.currentClipboardItem() {
-                            store.addCapturedItem(item)
-                        }
+                        addCurrentClipboard()
                     } label: {
                         Label("action.add_current_clipboard", systemImage: "plus.rectangle.on.rectangle")
                     }
@@ -291,7 +336,95 @@ public struct MobileClipboardBrowserView: View {
                 }
             }
         }
+        .sheet(isPresented: $showsNewTextEditor) {
+            MobileNewTextItemView { text in
+                createTextItem(text)
+            }
+        }
         .mobilePreviewPresentation(previewRoute: $previewRoute, itemProvider: clipboardItem)
+    }
+
+    private var usesCompactTimeline: Bool {
+        horizontalSizeClass == .compact
+    }
+
+    private var compactBottomToolbar: some View {
+        HStack(spacing: 16) {
+            Button {
+                isSearchPresented = true
+            } label: {
+                Image(systemName: "magnifyingglass")
+                    .frame(width: 36, height: 36)
+            }
+
+            Menu {
+                Button {
+                    store.selectedScope = .history
+                } label: {
+                    Label("label.history", systemImage: store.selectedScope == .history ? "checkmark" : "clock.arrow.circlepath")
+                }
+                Button {
+                    store.selectedScope = .pasteStack
+                } label: {
+                    Label("action.paste_stack", systemImage: store.selectedScope == .pasteStack ? "checkmark" : "tray")
+                }
+                if !store.userPinboards.isEmpty {
+                    Divider()
+                    ForEach(store.userPinboards) { pinboard in
+                        Button {
+                            store.selectedScope = .pinboard(pinboard.id)
+                        } label: {
+                            Label(pinboard.name, systemImage: store.selectedScope == .pinboard(pinboard.id) ? "checkmark" : "pin")
+                        }
+                    }
+                }
+            } label: {
+                Text(navigationTitle)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity)
+            }
+
+            Menu {
+                Button {
+                    addCurrentClipboard()
+                } label: {
+                    Label("action.add_current_clipboard", systemImage: "plus.rectangle.on.rectangle")
+                }
+                Button {
+                    showsNewTextEditor = true
+                } label: {
+                    Label("label.new_text_item", systemImage: "square.and.pencil")
+                }
+            } label: {
+                Image(systemName: "plus")
+                    .frame(width: 36, height: 36)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(.regularMaterial, in: Capsule())
+        .padding(.horizontal, 20)
+        .padding(.bottom, 4)
+    }
+
+    private func addCurrentClipboard() {
+        store.load()
+        if let item = MobilePasteboardWriter.currentClipboardItem() {
+            store.addCapturedItem(item)
+        }
+    }
+
+    private func createTextItem(_ text: String) {
+        store.selectedScope = .history
+        let item = ClipboardItem(
+            sourceAppName: "PasteBuddy",
+            deviceName: PasteBuddyStore.defaultDeviceName,
+            contentType: .text,
+            title: text.singleLinePreview,
+            payload: ClipboardPayload(text: text)
+        )
+        store.addCapturedItem(item)
     }
 
     private func deleteItem(_ item: ClipboardItem) {
@@ -713,6 +846,229 @@ private struct MobileActiveFilterBar: View {
             .background(.bar)
             .accessibilityElement(children: .contain)
             .accessibilityLabel("label.active_clipboard_filters")
+        }
+    }
+}
+
+private struct MobileClipboardTimelineGrid: View {
+    let items: [ClipboardItem]
+    let selectedItemID: UUID?
+    let pinboards: [Pinboard]
+    let selectedScope: PasteScope
+    let imageDataProvider: @MainActor (ClipboardItem) async -> Data?
+    let onSelect: (ClipboardItem) -> Void
+    let onPreview: (ClipboardItem) -> Void
+    let onCopy: (ClipboardItem, PasteFormat) -> Void
+    let onRename: (ClipboardItem) -> Void
+    let onEdit: (ClipboardItem) -> Void
+    let onPin: (ClipboardItem, UUID) -> Void
+    let onUnpin: (ClipboardItem, UUID) -> Void
+    let onDelete: (ClipboardItem) -> Void
+
+    private let columns = [
+        GridItem(.flexible(), spacing: 12),
+        GridItem(.flexible(), spacing: 12)
+    ]
+
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: columns, spacing: 12) {
+                ForEach(items) { item in
+                    Button {
+                        onSelect(item)
+                    } label: {
+                        MobileClipboardTimelineCard(
+                            item: item,
+                            isSelected: selectedItemID == item.id,
+                            imageDataProvider: imageDataProvider
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu {
+                        Button {
+                            onPreview(item)
+                        } label: {
+                            Label("label.preview", systemImage: "rectangle.expand.vertical")
+                        }
+                        Button {
+                            onCopy(item, .original)
+                        } label: {
+                            Label("action.copy", systemImage: "doc.on.doc")
+                        }
+                        Button {
+                            onCopy(item, .plainText)
+                        } label: {
+                            Label("action.copy_plain_text", systemImage: "textformat")
+                        }
+                        Button {
+                            onRename(item)
+                        } label: {
+                            Label("action.rename", systemImage: "pencil")
+                        }
+                        if item.contentType == .text {
+                            Button {
+                                onEdit(item)
+                            } label: {
+                                Label("action.edit", systemImage: "square.and.pencil")
+                            }
+                        }
+                        if !pinboards.isEmpty {
+                            Divider()
+                            Menu {
+                                ForEach(pinboards) { pinboard in
+                                    let isPinned = pinboard.itemIDs.contains(item.id)
+                                    Button {
+                                        if isPinned {
+                                            onUnpin(item, pinboard.id)
+                                        } else {
+                                            onPin(item, pinboard.id)
+                                        }
+                                    } label: {
+                                        Label(pinboard.name, systemImage: isPinned ? "checkmark" : "pin")
+                                    }
+                                }
+                            } label: {
+                                Label("action.pin_to_pinboard", systemImage: "pin")
+                            }
+                        }
+                        if case .pinboard(let pinboardID) = selectedScope {
+                            Button(role: .destructive) {
+                                onUnpin(item, pinboardID)
+                            } label: {
+                                Label("action.remove_from_pinboard", systemImage: "pin.slash")
+                            }
+                        }
+                        Divider()
+                        Button(role: .destructive) {
+                            onDelete(item)
+                        } label: {
+                            Label("action.delete", systemImage: "trash")
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 84)
+        }
+        .scrollIndicators(.hidden)
+    }
+}
+
+private struct MobileTimelineImage: View {
+    let data: Data
+
+    var body: some View {
+        #if canImport(UIKit)
+        if let image = UIImage(data: data) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(maxWidth: .infinity, maxHeight: 84)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        #elseif canImport(AppKit)
+        if let image = NSImage(data: data) {
+            Image(nsImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(maxWidth: .infinity, maxHeight: 84)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        #endif
+    }
+}
+
+private struct MobileClipboardTimelineCard: View {
+    let item: ClipboardItem
+    let isSelected: Bool
+    let imageDataProvider: @MainActor (ClipboardItem) async -> Data?
+    @State private var imageData: Data?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: iconName)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text(item.createdAt, style: .time)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+            if let imageData {
+                MobileTimelineImage(data: imageData)
+            } else {
+                Text(item.summary.isEmpty ? item.title : item.summary)
+                    .font(.subheadline)
+                    .foregroundStyle(.primary)
+                    .lineLimit(5)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            Spacer(minLength: 0)
+
+            HStack(spacing: 5) {
+                Text(item.sourceAppName)
+                    .lineLimit(1)
+                Spacer()
+                Text(item.contentType.displayName)
+                    .lineLimit(1)
+            }
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        }
+        .padding(10)
+        .frame(height: 148)
+        .background(Color.secondary.opacity(0.09), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Color.accentColor.opacity(isSelected ? 0.55 : 0), lineWidth: 1.5)
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .accessibilityLabel(item.title)
+        .task(id: item.id) {
+            guard item.presentationContentType == .image || item.visualPreview.prefersImageThumbnail else { return }
+            imageData = await imageDataProvider(item)
+        }
+    }
+
+    private var iconName: String {
+        switch item.contentType {
+        case .text: "text.alignleft"
+        case .url: "link"
+        case .image: "photo"
+        case .file: "doc"
+        case .mixed: "square.stack.3d.up"
+        }
+    }
+}
+
+private struct MobileNewTextItemView: View {
+    let onSave: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+
+    var body: some View {
+        NavigationStack {
+            TextEditor(text: $text)
+                .frame(minHeight: 240)
+                .padding()
+                .navigationTitle("label.new_text_item")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("action.cancel") { dismiss() }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("action.create") {
+                            onSave(text)
+                            dismiss()
+                        }
+                        .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                }
         }
     }
 }
