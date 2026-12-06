@@ -17988,6 +17988,38 @@
         }
       }
     },
+    "message.paste_behavior_help": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose whether PasteBuddy inserts items into the current application or only copies them, and whether pasted text keeps its formatting."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择 PasteBuddy 是插入到当前应用，还是只复制到剪贴板；也可选择粘贴文本时是否保留格式。"
+          }
+        }
+      }
+    },
+    "message.quick_paste_shortcuts_help": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While the clipboard panel is open, hold these modifiers and press digits 1–9 to paste visible items. Plain Text Mode pastes without formatting."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪贴板面板打开时，按住这些修饰键并输入数字 1–9，可粘贴当前可见项目。纯文本模式会去除格式。"
+          }
+        }
+      }
+    },
     "message.paste_mcp_config_into_ai_tool": {
       "localizations": {
         "en": {
