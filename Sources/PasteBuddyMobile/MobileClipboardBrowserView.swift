@@ -1268,6 +1268,7 @@ private struct MobileClipboardTimelineGrid: View {
                     )
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(batchSelectedItemIDs.contains(item.id) ? .isSelected : [])
             } else {
                 NavigationLink {
                     MobileClipboardItemDetailView(item: item, imageDataProvider: imageDataProvider)

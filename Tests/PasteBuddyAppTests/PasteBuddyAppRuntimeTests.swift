@@ -3472,6 +3472,7 @@ final class PasteBuddyAppRuntimeTests: XCTestCase {
         XCTAssertTrue(mobileSource.contains("compactBatchActionToolbar"))
         XCTAssertTrue(mobileSource.contains("batchSelectedItemIDs"))
         XCTAssertTrue(mobileSource.contains("showsSelectionBadge"))
+        XCTAssertTrue(mobileSource.contains(".accessibilityAddTraits(batchSelectedItemIDs.contains(item.id) ? .isSelected : [])"))
         XCTAssertTrue(mobileSource.contains("orderedItemIDs"))
         XCTAssertTrue(mobileSource.contains("store.pinItems(orderedItemIDs"))
         XCTAssertTrue(mobileSource.contains("store.removeItems(Array(batchSelectedItemIDs)"))
