@@ -2134,6 +2134,30 @@ final class PasteBuddyStoreTests: XCTestCase {
         XCTAssertTrue(preview.fallbackDescription?.contains("visible order") ?? false)
     }
 
+    func testManualTextItemsSurviveImmediateSharedSnapshotReload() async throws {
+        let harness = try StoreHarness()
+        defer { harness.cleanup() }
+
+        let store = PasteBuddyStore(diskStore: harness.snapshotStore)
+        _ = store.addCapturedItem(ClipboardItem(
+            sourceAppName: "PasteBuddy",
+            deviceName: "iPhone",
+            contentType: .text,
+            title: "X",
+            payload: ClipboardPayload(text: "X")
+        ))
+        await store.loadAsync()
+        _ = store.addCapturedItem(ClipboardItem(
+            sourceAppName: "PasteBuddy",
+            deviceName: "iPhone",
+            contentType: .text,
+            title: "Y",
+            payload: ClipboardPayload(text: "Y")
+        ))
+
+        XCTAssertEqual(Set(store.snapshot.items.map(\.title)), ["X", "Y"])
+    }
+
     func testEditTextItemUpdatesPayloadAndSearchableTextWithoutChangingTitle() throws {
         let harness = try StoreHarness()
         defer { harness.cleanup() }
